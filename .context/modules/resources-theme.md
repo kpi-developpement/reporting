@@ -145,6 +145,18 @@ html { scroll-behavior: smooth; }
     --u-tesseo-1: #047857;
     --u-tesseo-2: #06b6d4;
     --u-tesseo-soft: #ecfdf9;
+    --u-band-kyntus:
+        radial-gradient(90% 120% at 88% -10%, rgb(99 102 241 / 0.9) 0%, transparent 60%),
+        radial-gradient(60% 90% at 0% 110%, rgb(6 182 212 / 0.35) 0%, transparent 60%),
+        linear-gradient(135deg, #14123a 0%, #1e1b4b 30%, #312e81 65%, #4338ca 100%);
+    --u-band-tesseo:
+        radial-gradient(90% 120% at 88% -10%, rgb(16 185 129 / 0.85) 0%, transparent 60%),
+        radial-gradient(60% 90% at 0% 110%, rgb(6 182 212 / 0.4) 0%, transparent 60%),
+        linear-gradient(135deg, #021a14 0%, #022c22 30%, #064e3b 65%, #047857 100%);
+
+    --u-tint-1-rgb: 99 102 241;
+    --u-tint-2-rgb: 6 182 212;
+    --u-tint-3-rgb: 139 92 246;
 
     --u-space-1: 4px;
     --u-space-2: 8px;
@@ -175,5 +187,11 @@ html { scroll-behavior: smooth; }
     --u-dur-slow: 600ms;
 
     --u-container: 1180px;
+}
+
+[data-tint="tesseo"] {
+    --u-tint-1-rgb: 16 185 129;
+    --u-tint-2-rgb: 6 182 212;
+    --u-tint-3-rgb: 45 212 191;
 }
 ```

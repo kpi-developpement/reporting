@@ -14,6 +14,10 @@ export function initParticles(root = document) {
     if (window.matchMedia('(max-width: 760px), (pointer: coarse)').matches) return;
 
     const ctx = canvas.getContext('2d', { alpha: true });
+    // Couleur = teinte de la page (indigo, ou émeraude sur Tesseo).
+    const tint = getComputedStyle(document.body).getPropertyValue('--u-tint-1-rgb').trim() || '99 102 241';
+    const LINE = `rgb(${tint} / 0.12)`;
+    const DOT = `rgb(${tint} / 0.32)`;
     const mouse = { x: -9999, y: -9999 };
     let w = 0, h = 0, nodes = [], frameId = null, last = 0;
 
@@ -50,13 +54,13 @@ export function initParticles(root = document) {
                 if (ex * ex + ey * ey < LINK2) { ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
             }
         }
-        ctx.strokeStyle = 'rgba(99, 102, 241, 0.10)';
+        ctx.strokeStyle = LINE;
         ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.beginPath();
         for (const p of nodes) { ctx.moveTo(p.x + 1.6, p.y); ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2); }
-        ctx.fillStyle = 'rgba(79, 70, 229, 0.28)';
+        ctx.fillStyle = DOT;
         ctx.fill();
     };
 

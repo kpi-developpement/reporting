@@ -2,7 +2,7 @@
 # Module `resources/utilisateur`
 **Path:** `resources/views/utilisateur/*`
 **Content:** 3 page · 3 files
-**Uses:** `resources-animation` (6), `resources-microinteraction` (4), `resources-chart` (3), `resources-navigation` (3), `resources-card` (2), `resources-input` (2), `resources-feedback` (1)
+**Uses:** `resources-animation` (6), `resources-chart` (5), `resources-microinteraction` (4), `resources-card` (3), `resources-navigation` (3), `resources-input` (2), `resources-feedback` (1), `resources-layout` (1)
 
 ## Files
 - `resources/views/utilisateur/README.md` · page
@@ -80,6 +80,7 @@ utilisateur/
 @import './ui/text/money.css';
 @import './ui/text/trend.css';
 
+@import './components/layout/band.css';
 @import './components/navigation/brand.css';
 @import './components/navigation/clock.css';
 @import './components/navigation/user-menu.css';
@@ -91,14 +92,19 @@ utilisateur/
 @import './components/card/total-card.css';
 @import './components/card/quality-card.css';
 @import './components/card/summary-band.css';
+@import './components/card/insight-card.css';
 @import './components/chart/sparkline.css';
 @import './components/chart/donut.css';
+@import './components/chart/month-bars.css';
+@import './components/chart/mini-area.css';
+@import './components/chart/heatmap.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
 @import './components/input/select.css';
 @import './components/input/period-picker.css';
 
 @import './pages/hero.css';
+@import './pages/dashboard.css';
 
 @import './ui/animation/reduced-motion.css';
 ```
@@ -126,6 +132,10 @@ import { initPeriodPicker } from './components/input/period-picker.js';
 import { initTotalCards } from './components/card/total-card.js';
 import { initSparklines } from './components/chart/sparkline.js';
 import { initEvolutionChart } from './components/chart/evolution-chart.js';
+import { initHeatmap } from './components/chart/heatmap.js';
+import { initMonthBars } from './components/chart/month-bars.js';
+import { initInsights } from './components/card/insight-card.js';
+import { initHeadline } from './components/layout/headline.js';
 
 function readPageData() { … }
 

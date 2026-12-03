@@ -12,8 +12,12 @@ export function initSparklines(root = document, data = {}) {
         const max = Math.max(...values, 1);
         const pts = values.map((v, i) => [PAD + ((W - PAD * 2) * i) / 11, H - PAD - ((H - PAD * 2) * v) / max]);
 
-        const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-        const area = `${line} L${pts[11][0].toFixed(1)},${H} L${pts[0][0].toFixed(1)},${H} Z`;
+        // On s'arrête au dernier mois importé (les mois à venir ne sont pas des zéros).
+        let lastIdx = 11;
+        while (lastIdx > 1 && values[lastIdx] === 0) lastIdx--;
+        const drawn = pts.slice(0, lastIdx + 1);
+        const line = drawn.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const area = `${line} L${drawn[drawn.length - 1][0].toFixed(1)},${H} L${drawn[0][0].toFixed(1)},${H} Z`;
 
         const lineEl = el.querySelector('.u-sparkline__line');
         const dot = el.querySelector('.u-sparkline__dot');

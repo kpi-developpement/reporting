@@ -1,13 +1,20 @@
-// Courbe d'évolution mensuelle (canvas) : filtres séries / mesure / année, légende, tooltip.
-// Perf : la grille et les séries sont dessinées une seule fois dans deux calques hors écran.
-// L'animation d'entrée ne fait que recopier le calque des séries (drawImage, coupé à gauche),
-// et le survol ne redessine que la colonne active : pas de flou (shadowBlur) recalculé à chaque frame.
+// Courbe d'évolution mensuelle (canvas) — 3 vues : courbes, barres empilées, cumul.
+// Annotations automatiques (pics, moyenne, totaux), chiffres clés, info-bulle détaillée, clavier.
+//
+// Perf : 3 calques hors écran dessinés une fois par changement de données/taille
+//   grille → séries → annotations. L'animation d'entrée ne fait que recopier ces calques
+//   (drawImage découpé), et le survol ne dessine que la colonne active.
 import { prefersReducedMotion, tween } from '../../ui/animation/motion.js';
-import { formatMoney, formatCompact } from '../../ui/text/format.js';
-import { setSegmentedValue } from '../input/segmented.js';
+import { formatMoney, formatCompact, formatPercent, formatSignedPercent, monthLabel } from '../../ui/text/format.js';
 import { seriesStyle, MONTHS_SHORT, MONTHS_FULL } from './series.js';
 
-const INK = { axis: '#8a8fc4', month: '#b4b8e6', grid: 'rgba(165, 180, 252, 0.09)', base: 'rgba(165, 180, 252, 0.26)', dot: '#0d0f2e' };
+const INK = {
+    axis: '#8a8fc4', month: '#b4b8e6', grid: 'rgba(165, 180, 252, 0.09)', base: 'rgba(165, 180, 252, 0.26)',
+    dot: '#0d0f2e', label: '#c7d2fe', avg: 'rgba(199, 210, 254, 0.55)',
+};
+const MODE_LABEL = { lines: 'vue courbes', bars: 'vue barres empilées', cumul: 'vue cumul' };
+const METRIC_LABEL = { total: 'Total net', brut: 'Total brut' };
+const MONTH_NAME = MONTHS_FULL.map((m) => m.split('· ')[1] || m);
 
 export function initEvolutionChart(root = document, data = {}) {
     const section = root.querySelector('[data-u-evolution]');
@@ -17,14 +24,16 @@ export function initEvolutionChart(root = document, data = {}) {
     const stage = section.querySelector('[data-u-evolution-stage]');
     const tooltip = section.querySelector('[data-u-evolution-tooltip]');
     const yearSelect = section.querySelector('[data-u-evolution-year]');
-    const seriesGroup = section.querySelector('[data-u-segmented="series"]');
+    const caption = section.querySelector('[data-u-evolution-caption]');
     const legendChips = section.querySelectorAll('[data-u-legend]');
+    const allChip = section.querySelector('[data-u-legend-all]');
     const ctx = canvas.getContext('2d');
 
-    const gridLayer = document.createElement('canvas');
-    const seriesLayer = document.createElement('canvas');
+    const layers = ['grid', 'series', 'annot'].map(() => document.createElement('canvas'));
+    const [gridLayer, seriesLayer, annotLayer] = layers;
     const gctx = gridLayer.getContext('2d');
     const sctx = seriesLayer.getContext('2d');
+    const actx = annotLayer.getContext('2d');
 
     const types = data.types || ['RACC', 'SAV', 'PRESTA'];
     const SERIES = types.map(seriesStyle);
@@ -33,42 +42,50 @@ export function initEvolutionChart(root = document, data = {}) {
     const state = {
         year: yearSelect ? yearSelect.value : String(data.defaultYear),
         metric: 'total',
+        mode: 'lines',
         visible: Object.fromEntries(types.map((t) => [t, true])),
         hover: -1,
-        progress: prefersReducedMotion() ? 1 : 0,
+        progress: 1,
+        annot: 1,
     };
-    const layout = { w: 0, h: 0, dpr: 1, padL: 78, padR: 26, padT: 26, padB: 48 };
+    const layout = { w: 0, h: 0, dpr: 1, padL: 78, padR: 26, padT: 36, padB: 48 };
     let geom = null;
     let cancelAnim = () => {};
 
-    const values = (key) => {
+    // --- Données -------------------------------------------------------------
+    const raw = (key) => {
         const s = (chartData[state.year] || {})[key] || {};
         return Array.isArray(s[state.metric]) ? s[state.metric] : new Array(12).fill(0);
     };
+    const cumulate = (arr) => { let acc = 0; return arr.map((v) => (acc += v)); };
+    const shown = () => SERIES.filter((s) => state.visible[s.key]);
+    const monthSums = () => Array.from({ length: 12 }, (_, i) => shown().reduce((a, s) => a + (raw(s.key)[i] || 0), 0));
 
-    function updateLegend() {
-        SERIES.forEach((s) => {
-            const el = section.querySelector(`[data-u-legend-sum="${s.key}"]`);
-            if (el) el.textContent = formatCompact(values(s.key).reduce((a, b) => a + b, 0));
-        });
-    }
-
-    function syncControls() {
-        legendChips.forEach((chip) => chip.setAttribute('aria-pressed', String(state.visible[chip.dataset.uLegend])));
-        const active = types.filter((t) => state.visible[t]);
-        if (seriesGroup) {
-            setSegmentedValue(seriesGroup, active.length === types.length ? 'ALL' : (active.length === 1 ? active[0] : null));
-        }
-    }
-
-    function niceMax(raw) {
-        if (raw <= 0) return 1000;
-        const base = Math.pow(10, Math.floor(Math.log10(raw)));
-        const norm = raw / base;
-        const step = [1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => norm <= s) || 10;
+    function niceMax(v) {
+        if (v <= 0) return 1000;
+        const base = Math.pow(10, Math.floor(Math.log10(v)));
+        const step = [1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => v / base <= s) || 10;
         return step * base;
     }
 
+    // --- Petits outils de dessin ---------------------------------------------
+    const rrect = (c, x, y, w, h, r) => {
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+    };
+    function pill(c, x, y, text, { bg, fg = '#fff', align = 'center' } = {}) {
+        c.font = '800 10.5px "JetBrains Mono", monospace';
+        const pw = c.measureText(text).width + 14;
+        const ph = 20;
+        let px = align === 'center' ? x - pw / 2 : align === 'right' ? x - pw : x;
+        px = Math.max(layout.padL - 4, Math.min(layout.w - layout.padR - pw + 4, px));
+        rrect(c, px, y - ph / 2, pw, ph, 10);
+        c.fillStyle = bg; c.fill();
+        c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(text, px + pw / 2, y + 0.5);
+        return { x: px, y: y - ph / 2, w: pw, h: ph };
+    }
+    const overlaps = (a, list) => list.some((b) => a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2);
     function traceCurve(c, points, yBase, yTop) {
         const clampY = (v) => Math.max(yTop, Math.min(yBase, v));
         c.moveTo(points[0].x, points[0].y);
@@ -84,61 +101,78 @@ export function initEvolutionChart(root = document, data = {}) {
         }
     }
 
-    // Recalcule la géométrie et redessine les deux calques (données, taille ou filtres changés).
+    // --- Calques (recalculés quand données / filtres / taille changent) -------
     function render() {
         const { w, h, dpr, padL, padR, padT, padB } = layout;
         const plotW = w - padL - padR;
         const plotH = h - padT - padB;
         const yBase = padT + plotH;
+        const bars = state.mode === 'bars';
+        const colW = plotW / (bars ? 12 : 11);
+        const xAt = (i) => padL + (bars ? colW * (i + 0.5) : colW * i);
 
-        let raw = 0;
-        SERIES.forEach((s) => { if (state.visible[s.key]) values(s.key).forEach((v) => { if (v > raw) raw = v; }); });
-        const maxY = niceMax(raw * 1.12);
-        const xAt = (i) => padL + (plotW * i) / 11;
+        const lines = shown().map((s) => ({ s, vals: state.mode === 'cumul' ? cumulate(raw(s.key)) : raw(s.key) }));
+        const sums = monthSums();
+        // Les mois pas encore importés (fin d'année) ne sont pas tracés comme des zéros.
+        let last = 11;
+        while (last > 1 && sums[last] === 0) last--;
+        let top = 0;
+        if (bars) top = Math.max(...sums);
+        else lines.forEach(({ vals }) => vals.forEach((v) => { if (v > top) top = v; }));
+        const maxY = niceMax(top * 1.14);
         const yAt = (v) => yBase - (v / maxY) * plotH;
-        const lines = SERIES.filter((s) => state.visible[s.key])
-            .map((s) => ({ s, pts: values(s.key).map((v, i) => ({ x: xAt(i), y: yAt(v), val: v })) }));
-        geom = { plotW, plotH, yBase, xAt, lines };
+        lines.forEach((l) => { l.pts = l.vals.map((v, i) => ({ x: xAt(i), y: yAt(v), val: v })); });
+        geom = { plotW, plotH, yBase, colW, xAt, yAt, lines, sums, bars, last };
 
-        for (const layer of [gridLayer, seriesLayer]) {
-            layer.width = canvas.width; layer.height = canvas.height;
-        }
-        gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        layers.forEach((layer) => { layer.width = canvas.width; layer.height = canvas.height; });
+        [gctx, sctx, actx].forEach((c) => c.setTransform(dpr, 0, 0, dpr, 0, 0));
 
-        // Grille horizontale + graduations.
+        // Grille + graduations
         gctx.font = '600 11px "JetBrains Mono", monospace';
-        gctx.textAlign = 'right';
-        gctx.textBaseline = 'middle';
+        gctx.textAlign = 'right'; gctx.textBaseline = 'middle';
         for (let t = 0; t <= 5; t++) {
             const y = Math.round(yBase - (plotH / 5) * t) + 0.5;
             gctx.beginPath(); gctx.moveTo(padL, y); gctx.lineTo(w - padR, y);
-            gctx.strokeStyle = t === 0 ? INK.base : INK.grid;
-            gctx.lineWidth = 1; gctx.stroke();
+            gctx.strokeStyle = t === 0 ? INK.base : INK.grid; gctx.lineWidth = 1; gctx.stroke();
             gctx.fillStyle = INK.axis;
             gctx.fillText(formatCompact((maxY / 5) * t), padL - 10, y);
         }
-
-        // Colonnes + libellés de mois.
-        gctx.textAlign = 'center';
-        gctx.textBaseline = 'top';
+        gctx.textAlign = 'center'; gctx.textBaseline = 'top';
         gctx.font = '700 11.5px "Inter", sans-serif';
-        const labelStep = plotW / 11 < 36 ? 2 : 1; // petit écran : un mois sur deux
+        const labelStep = colW < 36 ? 2 : 1;
         for (let i = 0; i < 12; i++) {
             const x = Math.round(xAt(i)) + 0.5;
-            gctx.beginPath(); gctx.moveTo(x, padT); gctx.lineTo(x, yBase);
-            gctx.strokeStyle = 'rgba(165, 180, 252, 0.04)'; gctx.lineWidth = 1; gctx.stroke();
+            if (!bars) {
+                gctx.beginPath(); gctx.moveTo(x, padT); gctx.lineTo(x, yBase);
+                gctx.strokeStyle = 'rgba(165, 180, 252, 0.04)'; gctx.lineWidth = 1; gctx.stroke();
+            }
             gctx.fillStyle = INK.month;
             if (i % labelStep === 0) gctx.fillText(MONTHS_SHORT[i], x, yBase + 14);
         }
 
-        // Séries : aire en dégradé, ligne lumineuse, points.
-        lines.forEach(({ s, pts }) => {
+        // Séries
+        if (bars) drawBars(); else drawLines();
+        // Annotations
+        drawAnnotations();
+        compose();
+        updateStats();
+        updateCaption();
+        document.dispatchEvent(new CustomEvent('u:chart-change', { detail: { year: state.year, metric: state.metric, visible: shown().map((s) => s.key) } }));
+    }
+
+    function drawLines() {
+        const { yBase, lines, last } = geom;
+        const { padT } = layout;
+        const cumul = state.mode === 'cumul';
+        lines.forEach(({ s, pts: all }) => {
+            const pts = all.slice(0, last + 1);
             const grad = sctx.createLinearGradient(0, padT, 0, yBase);
             grad.addColorStop(0, s.fillTop); grad.addColorStop(1, s.fillBottom);
             sctx.beginPath(); traceCurve(sctx, pts, yBase, padT);
-            sctx.lineTo(pts[11].x, yBase); sctx.lineTo(pts[0].x, yBase); sctx.closePath();
+            sctx.lineTo(pts[pts.length - 1].x, yBase); sctx.lineTo(pts[0].x, yBase); sctx.closePath();
+            sctx.globalAlpha = lines.length > 1 ? 0.75 : 1;
             sctx.fillStyle = grad; sctx.fill();
+            sctx.globalAlpha = 1;
 
             sctx.save();
             sctx.beginPath(); traceCurve(sctx, pts, yBase, padT);
@@ -146,51 +180,171 @@ export function initEvolutionChart(root = document, data = {}) {
             sctx.shadowColor = s.glow; sctx.shadowBlur = 12; sctx.stroke();
             sctx.restore();
 
-            pts.forEach((pt) => {
-                if (pt.val === 0) return;
+            pts.forEach((pt, i) => {
+                if (pt.val === 0 || (cumul && i % 3 !== 2 && i !== last)) return;
                 sctx.beginPath(); sctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
                 sctx.fillStyle = INK.dot; sctx.fill();
                 sctx.lineWidth = 2.5; sctx.strokeStyle = s.color; sctx.stroke();
             });
         });
-        compose();
     }
 
-    // Assemble les calques + la colonne survolée. Très léger : appelé à chaque frame d'animation / survol.
+    function drawBars() {
+        const { colW, xAt, yAt, yBase, lines } = geom;
+        const bw = Math.max(8, Math.min(40, colW * 0.56));
+        for (let i = 0; i < 12; i++) {
+            let y0 = yBase;
+            const segs = lines.map(({ s, vals }) => ({ s, v: vals[i] })).filter((g) => g.v > 0);
+            segs.forEach(({ s, v }, k) => {
+                const hgt = yBase - yAt(v);
+                const topSeg = k === segs.length - 1;
+                const y = y0 - hgt;
+                const grad = sctx.createLinearGradient(0, y, 0, y0);
+                grad.addColorStop(0, s.color); grad.addColorStop(1, s.fillTop.replace(/[\d.]+\)$/, '0.75)'));
+                sctx.beginPath();
+                if (topSeg && sctx.roundRect) sctx.roundRect(xAt(i) - bw / 2, y, bw, Math.max(1, hgt - (k ? 1.5 : 0)), [7, 7, 2, 2]);
+                else sctx.rect(xAt(i) - bw / 2, y, bw, Math.max(1, hgt - (k ? 1.5 : 0)));
+                sctx.fillStyle = grad; sctx.fill();
+                y0 = y;
+            });
+        }
+    }
+
+    function drawAnnotations() {
+        const { xAt, yAt, lines, sums, colW, yBase } = geom;
+        const { w, padR } = layout;
+        const placed = [];
+        actx.lineWidth = 1.5;
+
+        const avgLine = (values) => {
+            const active = values.filter((v) => v > 0);
+            if (!active.length) return () => {};
+            const avg = active.reduce((a, b) => a + b, 0) / active.length;
+            const y = Math.round(yAt(avg)) + 0.5;
+            actx.save();
+            actx.setLineDash([6, 6]);
+            actx.beginPath(); actx.moveTo(layout.padL, y); actx.lineTo(w - padR, y);
+            actx.strokeStyle = INK.avg; actx.stroke();
+            actx.restore();
+            // Étiquette posée SUR la ligne (appelée après les autres étiquettes) : on teste chaque colonne et
+            // on garde celle qui ne touche aucune étiquette ni le haut d'une barre / la courbe.
+            return () => {
+                const text = `Moyenne · ${formatCompact(avg)}`;
+                actx.font = '800 10.5px "JetBrains Mono", monospace';
+                const pw = actx.measureText(text).width + 14;
+                const reach = state.mode === 'bars' ? colW * 0.36 : colW / 2;
+                const clampX = (x) => Math.max(layout.padL - 4, Math.min(w - padR - pw + 4, x - pw / 2));
+                let best = values.length - 1;
+                let bestCost = Infinity;
+                for (let i = values.length - 1; i >= 0; i--) {
+                    const box = { x: clampX(xAt(i)), y: y - 10, w: pw, h: 20 };
+                    let cost = overlaps(box, placed) ? 1000 : 0;
+                    values.forEach((v, j) => {
+                        const near = xAt(j) + reach > box.x && xAt(j) - reach < box.x + box.w;
+                        if (near && v > 0 && Math.abs(yAt(v) - y) < 16) cost += 1;
+                    });
+                    if (cost < bestCost) { bestCost = cost; best = i; }
+                }
+                placed.push(pill(actx, xAt(best), y, text, { bg: 'rgba(79, 70, 229, 0.92)' }));
+            };
+        };
+
+        if (state.mode === 'bars') {
+            const avgLabel = avgLine(sums);
+            const max = Math.max(...sums);
+            sums.forEach((v, i) => {
+                if (v <= 0) return;
+                const isPeak = v === max;
+                if (colW < 44 && !isPeak) return;
+                const r = pill(actx, xAt(i), yAt(v) - 14, isPeak ? `★ ${formatCompact(v)}` : formatCompact(v), {
+                    bg: isPeak ? '#f59e0b' : 'rgba(13, 15, 46, 0.85)', fg: isPeak ? '#1e1b4b' : INK.label,
+                });
+                placed.push(r);
+            });
+            avgLabel();
+            return;
+        }
+
+        if (state.mode === 'cumul') {
+            // Valeur finale de chaque série, étiquettes poussées pour ne pas se chevaucher.
+            const ends = lines.map(({ s, pts }) => {
+                let last = 11;
+                while (last > 0 && raw(s.key)[last] === 0) last--;
+                return { s, pt: pts[last] };
+            }).sort((a, b) => a.pt.y - b.pt.y);
+            let prevY = -Infinity;
+            ends.forEach(({ s, pt }) => {
+                const y = Math.max(pt.y - 16, prevY + 24);
+                prevY = y;
+                pill(actx, pt.x, y, `${s.key} ${formatCompact(pt.val)}`, { bg: s.color, align: pt.x > w * 0.7 ? 'right' : 'center' });
+            });
+            return;
+        }
+
+        // Courbes : moyenne si une seule série, pic de chaque série.
+        if (lines.length === 1) avgLine(lines[0].vals)();
+        lines.forEach(({ s, pts }) => {
+            const peak = pts.reduce((a, b) => (b.val > a.val ? b : a));
+            if (peak.val <= 0) return;
+            const text = `Pic ${formatCompact(peak.val)}`;
+            actx.font = '800 10.5px "JetBrains Mono", monospace';
+            const pw = actx.measureText(text).width + 14;
+            const tryAt = (y) => ({ x: Math.max(layout.padL - 4, Math.min(w - padR - pw + 4, peak.x - pw / 2)), y: y - 10, w: pw, h: 20 });
+            let y = peak.y - 18;
+            if (overlaps(tryAt(y), placed) || y < 12) y = peak.y + 20;
+            if (overlaps(tryAt(y), placed) || y > yBase - 6) return;
+            actx.beginPath(); actx.arc(peak.x, peak.y, 7.5, 0, Math.PI * 2);
+            actx.strokeStyle = s.color; actx.lineWidth = 1.5; actx.stroke();
+            placed.push(pill(actx, peak.x, y, text, { bg: s.color }));
+        });
+    }
+
+    // Assemble les calques + la colonne survolée. Appelé à chaque frame d'animation / survol.
     function compose() {
         if (!geom) return;
         const { dpr, padL, padT } = layout;
+        const W = canvas.width;
+        const H = canvas.height;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, W, H);
         ctx.drawImage(gridLayer, 0, 0);
-        const cut = Math.min(canvas.width, Math.round((padL - 8 + (geom.plotW + 16) * state.progress) * dpr));
-        if (cut > 0) ctx.drawImage(seriesLayer, 0, 0, cut, canvas.height, 0, 0, cut, canvas.height);
+        if (geom.bars) {
+            const cut = Math.round((geom.yBase - geom.yBase * state.progress) * dpr);
+            if (cut < H) ctx.drawImage(seriesLayer, 0, cut, W, H - cut, 0, cut, W, H - cut);
+        } else {
+            const cut = Math.min(W, Math.round((padL - 8 + (geom.plotW + 16) * state.progress) * dpr));
+            if (cut > 0) ctx.drawImage(seriesLayer, 0, 0, cut, H, 0, 0, cut, H);
+        }
+        if (state.annot > 0) {
+            ctx.globalAlpha = state.annot;
+            ctx.drawImage(annotLayer, 0, 0);
+            ctx.globalAlpha = 1;
+        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const i = state.hover;
         if (i < 0) return;
         const x = geom.xAt(i);
-        const colW = geom.plotW / 11;
+        const colW = geom.colW;
 
-        // Bande verticale + ligne.
         const band = ctx.createLinearGradient(0, padT, 0, geom.yBase);
         band.addColorStop(0, 'rgba(129, 140, 248, 0)');
-        band.addColorStop(1, 'rgba(129, 140, 248, 0.14)');
+        band.addColorStop(1, 'rgba(129, 140, 248, 0.16)');
         ctx.fillStyle = band;
-        ctx.fillRect(x - colW / 2, padT, colW, geom.yBase - padT);
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, geom.yBase);
-        ctx.strokeStyle = 'rgba(165, 180, 252, 0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillRect(x - colW / 2, padT - 10, colW, geom.yBase - padT + 10);
+        if (!geom.bars) {
+            ctx.beginPath(); ctx.moveTo(x, padT - 10); ctx.lineTo(x, geom.yBase);
+            ctx.strokeStyle = 'rgba(165, 180, 252, 0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
 
-        // Pastille du mois.
-        ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(x - 23, geom.yBase + 8, 46, 22, 11) : ctx.rect(x - 23, geom.yBase + 8, 46, 22);
+        rrect(ctx, x - 23, geom.yBase + 8, 46, 22, 11);
         ctx.fillStyle = '#4f46e5'; ctx.fill();
         ctx.font = '800 12px "Inter", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         ctx.fillStyle = '#fff';
         ctx.fillText(MONTHS_SHORT[i], x, geom.yBase + 13);
 
-        // Points agrandis.
+        if (geom.bars || i > geom.last) return;
         geom.lines.forEach(({ s, pts }) => {
             const pt = pts[i];
             ctx.beginPath(); ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2); ctx.fillStyle = s.fillTop; ctx.fill();
@@ -200,12 +354,60 @@ export function initEvolutionChart(root = document, data = {}) {
         });
     }
 
+    // --- Chiffres clés + légende + sous-titre ---------------------------------
+    const statEl = (k) => section.querySelector(`[data-u-stat="${k}"]`);
+    function setStat(k, value, note = '', tone = '') {
+        const el = statEl(k);
+        if (!el) return;
+        el.querySelector('[data-u-stat-value]').textContent = value;
+        const n = el.querySelector('[data-u-stat-note]');
+        n.textContent = note;
+        n.className = tone ? `is-${tone}` : '';
+    }
+    function updateStats() {
+        const sums = monthSums();
+        const total = sums.reduce((a, b) => a + b, 0);
+        const active = sums.map((v, i) => [v, i]).filter(([v]) => v > 0);
+        statEl('total').querySelector('[data-u-stat-label]').textContent = `${METRIC_LABEL[state.metric]} ${state.year}`;
+        setStat('total', `${formatMoney(total)} €`, `${active.length} mois actif${active.length > 1 ? 's' : ''}`);
+        if (!active.length) {
+            setStat('avg', '—'); setStat('best', '—'); setStat('last', '—');
+            return;
+        }
+        setStat('avg', `${formatMoney(total / active.length)} €`, 'par mois actif');
+        const [bv, bi] = active.reduce((a, b) => (b[0] > a[0] ? b : a));
+        setStat('best', `${monthLabel(bi)} · ${formatCompact(bv)}`, `${formatPercent((bv / total) * 100)} % de l'année`);
+        const [lv, li] = active[active.length - 1];
+        const before = li > 0 ? sums[li - 1] : 0;
+        if (before > 0) {
+            const ch = ((lv - before) / before) * 100;
+            setStat('last', `${monthLabel(li)} · ${formatCompact(lv)}`, `${formatSignedPercent(ch)} % vs ${monthLabel(li - 1)}`, ch >= 0 ? 'up' : 'down');
+        } else {
+            setStat('last', `${monthLabel(li)} · ${formatCompact(lv)}`, 'pas de mois précédent');
+        }
+    }
+    function updateCaption() {
+        const keys = shown().map((s) => s.key);
+        caption.textContent = `${METRIC_LABEL[state.metric]} · ${state.year} · ${keys.join(' + ')} · ${MODE_LABEL[state.mode]}`;
+        SERIES.forEach((s) => {
+            const el = section.querySelector(`[data-u-legend-sum="${s.key}"]`);
+            if (el) el.textContent = formatCompact(raw(s.key).reduce((a, b) => a + b, 0));
+        });
+        legendChips.forEach((chip) => chip.setAttribute('aria-pressed', String(state.visible[chip.dataset.uLegend])));
+        allChip?.setAttribute('aria-pressed', String(keys.length === types.length));
+    }
+
+    // --- Animation / taille ------------------------------------------------------
     function animate() {
         cancelAnim();
         render();
-        if (prefersReducedMotion()) { state.progress = 1; compose(); return; }
-        state.progress = 0;
-        cancelAnim = tween(780, (p) => { state.progress = p; compose(); });
+        if (prefersReducedMotion()) { state.progress = 1; state.annot = 1; compose(); return; }
+        state.progress = 0; state.annot = 0;
+        cancelAnim = tween(1000, (p) => {
+            state.progress = Math.min(1, p / 0.78);
+            state.annot = Math.max(0, (p - 0.78) / 0.22);
+            compose();
+        });
     }
 
     function resize() {
@@ -213,27 +415,65 @@ export function initEvolutionChart(root = document, data = {}) {
         layout.dpr = Math.min(window.devicePixelRatio || 1, 2);
         layout.w = Math.max(300, rect.width);
         layout.h = Math.max(240, rect.height);
-        layout.padL = layout.w < 520 ? 58 : 78;
+        layout.padL = layout.w < 520 ? 54 : 78;
+        layout.padR = layout.w < 520 ? 14 : 26;
         canvas.width = Math.round(layout.w * layout.dpr);
         canvas.height = Math.round(layout.h * layout.dpr);
         render();
     }
 
-    // Tooltip : contenu reconstruit seulement quand le mois change, position via `translate` (pas de reflow).
-    let ttSize = { w: 220, h: 120 };
-    function fillTooltip(idx) {
-        let rows = '';
-        let sum = 0;
-        let count = 0;
-        SERIES.forEach((s) => {
-            if (!state.visible[s.key]) return;
-            const v = values(s.key)[idx] || 0;
-            sum += v; count++;
-            rows += `<div class="u-evolution__tt-row"><span class="u-evolution__tt-name"><span class="u-evolution__tt-dot" style="background:${s.color};box-shadow:0 0 8px ${s.color}"></span>${s.key}</span><span class="u-evolution__tt-val">${formatMoney(v)} €</span></div>`;
-        });
-        const total = count > 1 ? `<div class="u-evolution__tt-total"><span>Total cumulé</span><span>${formatMoney(sum)} €</span></div>` : '';
-        tooltip.innerHTML = `<div class="u-evolution__tt-head">${MONTHS_FULL[idx]} ${state.year}</div>${rows}${total}`;
-        ttSize = { w: tooltip.offsetWidth || 220, h: tooltip.offsetHeight || 120 };
+    // --- Info-bulle ------------------------------------------------------------
+    let ttSize = { w: 240, h: 140 };
+    function fillTooltip(i) {
+        const cumul = state.mode === 'cumul';
+        const sums = monthSums();
+        const rows = shown().map((s) => {
+            const r = raw(s.key);
+            const v = cumul ? cumulate(r)[i] : r[i];
+            const share = sums[i] > 0 ? (r[i] / sums[i]) * 100 : 0;
+            let note;
+            if (cumul) note = `<span class="u-evolution__tt-note">+${formatCompact(r[i])} ce mois</span>`;
+            else if (i > 0 && r[i - 1] > 0) {
+                const ch = ((r[i] - r[i - 1]) / r[i - 1]) * 100;
+                note = `<span class="u-evolution__tt-note ${ch >= 0 ? 'is-up' : 'is-down'}">${ch >= 0 ? '▲' : '▼'} ${formatSignedPercent(ch)} %</span>`;
+            } else note = `<span class="u-evolution__tt-note">${formatPercent(share)} %</span>`;
+            return `<div class="u-evolution__tt-row"><span class="u-evolution__tt-name"><span class="u-evolution__tt-dot" style="background:${s.color};box-shadow:0 0 8px ${s.color}"></span>${s.key}</span><span class="u-evolution__tt-val">${formatMoney(v)} €</span>${note}</div>`;
+        }).join('');
+        let total = '';
+        if (shown().length > 1) {
+            const v = cumul ? cumulate(sums)[i] : sums[i];
+            let note = '';
+            if (!cumul && i > 0 && sums[i - 1] > 0) {
+                const ch = ((sums[i] - sums[i - 1]) / sums[i - 1]) * 100;
+                note = `<span class="u-evolution__tt-note ${ch >= 0 ? 'is-up' : 'is-down'}">${formatSignedPercent(ch)} % vs ${monthLabel(i - 1)}</span>`;
+            }
+            total = `<div class="u-evolution__tt-total"><span>${cumul ? 'Cumul total' : 'Total du mois'}</span><span>${formatMoney(v)} €</span>${note}</div>`;
+        }
+        const head = cumul ? `Cumul fin ${MONTH_NAME[i].toLowerCase()} ${state.year}` : `${MONTH_NAME[i]} ${state.year} · ${MONTHS_SHORT[i]}`;
+        tooltip.innerHTML = `<div class="u-evolution__tt-head">${head}</div>${rows}${total}`;
+        ttSize = { w: tooltip.offsetWidth || 240, h: tooltip.offsetHeight || 140 };
+    }
+    function placeTooltip(relX, relY) {
+        let left = relX + 18;
+        if (left + ttSize.w > layout.w - 10) left = relX - ttSize.w - 18;
+        const top = Math.max(10, Math.min(layout.h - ttSize.h - 10, relY - ttSize.h / 2));
+        tooltip.style.translate = `${Math.max(10, left)}px ${top}px`;
+        tooltip.classList.add('is-visible');
+    }
+    function setHover(i, { emit = true } = {}) {
+        if (i === state.hover) return;
+        state.hover = i;
+        if (i >= 0) fillTooltip(i);
+        compose();
+        if (emit) document.dispatchEvent(new CustomEvent('u:chart-hover', { detail: { index: i } }));
+    }
+    const indexAt = (relX) => {
+        if (geom?.bars) return Math.max(0, Math.min(11, Math.floor((relX - layout.padL) / geom.colW)));
+        return Math.max(0, Math.min(11, Math.round((relX - layout.padL) / (geom?.colW || 1))));
+    };
+    function hide() {
+        setHover(-1);
+        tooltip.classList.remove('is-visible');
     }
 
     let pending = null;
@@ -241,60 +481,71 @@ export function initEvolutionChart(root = document, data = {}) {
         const { clientX, clientY } = pending;
         pending = null;
         const r = canvas.getBoundingClientRect();
-        const ratio = (clientX - r.left - layout.padL) / (layout.w - layout.padL - layout.padR);
-        const idx = Math.max(0, Math.min(11, Math.round(ratio * 11)));
-        if (idx !== state.hover) { state.hover = idx; fillTooltip(idx); compose(); }
-
         const relX = clientX - r.left;
-        const relY = clientY - r.top;
-        let left = relX + 18;
-        if (left + ttSize.w > r.width - 10) left = relX - ttSize.w - 18;
-        const top = Math.max(10, Math.min(r.height - ttSize.h - 10, relY - ttSize.h / 2));
-        tooltip.style.translate = `${Math.max(10, left)}px ${top}px`;
-        tooltip.classList.add('is-visible');
+        setHover(indexAt(relX));
+        placeTooltip(relX, clientY - r.top);
     }
     canvas.addEventListener('pointermove', (e) => {
         const first = pending === null;
         pending = { clientX: e.clientX, clientY: e.clientY };
         if (first) requestAnimationFrame(onFrame);
     });
-    canvas.addEventListener('pointerleave', () => {
-        pending = null;
-        state.hover = -1; compose(); tooltip.classList.remove('is-visible');
+    canvas.addEventListener('pointerleave', () => { pending = null; hide(); });
+
+    // Clavier : ← → / Début / Fin parcourent les mois.
+    canvas.addEventListener('keydown', (e) => {
+        const map = { ArrowRight: 1, ArrowLeft: -1 };
+        let i = state.hover;
+        if (e.key in map) i = i < 0 ? (map[e.key] > 0 ? 0 : 11) : Math.max(0, Math.min(11, i + map[e.key]));
+        else if (e.key === 'Home') i = 0;
+        else if (e.key === 'End') i = 11;
+        else if (e.key === 'Escape') { hide(); return; }
+        else return;
+        e.preventDefault();
+        setHover(i);
+        placeTooltip(geom.xAt(i), layout.padT + 30);
+    });
+    canvas.addEventListener('blur', hide);
+
+    // Survol venu d'un autre composant (carte de chaleur) : colonne mise en avant, sans info-bulle.
+    document.addEventListener('u:month-hover', (e) => {
+        tooltip.classList.remove('is-visible');
+        setHover(e.detail.index, { emit: false });
     });
 
+    // --- Filtres ----------------------------------------------------------------
     const refresh = () => { state.hover = -1; tooltip.classList.remove('is-visible'); animate(); };
 
     section.addEventListener('u:segmented-change', (e) => {
         const { name, value } = e.detail;
-        if (name === 'series') {
-            state.visible = Object.fromEntries(types.map((t) => [t, value === 'ALL' || value === t]));
-            syncControls();
-        }
-        if (name === 'metric') { state.metric = value; updateLegend(); }
+        if (name === 'mode') state.mode = value;
+        if (name === 'metric') state.metric = value;
         refresh();
     });
-
     legendChips.forEach((chip) => {
         chip.addEventListener('click', () => {
             const key = chip.dataset.uLegend;
             const visibleCount = Object.values(state.visible).filter(Boolean).length;
             if (state.visible[key] && visibleCount === 1) return; // toujours au moins une série
             state.visible[key] = !state.visible[key];
-            syncControls(); refresh();
+            refresh();
         });
     });
+    allChip?.addEventListener('click', () => {
+        if (types.every((t) => state.visible[t])) return;
+        types.forEach((t) => { state.visible[t] = true; });
+        refresh();
+    });
+    yearSelect?.addEventListener('change', () => { state.year = yearSelect.value; refresh(); });
 
-    yearSelect?.addEventListener('change', () => { state.year = yearSelect.value; updateLegend(); refresh(); });
-
-    updateLegend();
-    syncControls();
+    // --- Démarrage ----------------------------------------------------------------
     resize();
     let resizeRaf = 0;
     const onResize = () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(resize); };
     if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(stage);
     else window.addEventListener('resize', onResize);
 
+    state.progress = 0; state.annot = 0; compose();
     if (section.classList.contains('is-visible')) animate();
     else section.addEventListener('u:revealed', animate, { once: true });
 }

@@ -11,6 +11,10 @@ use Throwable;
  */
 final class AccueilService
 {
+    public function __construct(private readonly ChartDataBuilder $charts)
+    {
+    }
+
     public function build(UserAccess $access): array
     {
         $last = array_fill_keys(array_keys(Societes::ALL), null);
@@ -49,6 +53,7 @@ final class AccueilService
                 'allowed' => $access->can($key),
                 'imports' => $count[$key],
                 'lastImport' => $this->formatDate($last[$key]),
+                'summary' => $access->can($key) && $count[$key] > 0 ? $this->summary($key) : null,
             ];
         }
 
@@ -60,6 +65,50 @@ final class AccueilService
                 ['icon' => 'fa-clock-rotate-left', 'value' => $this->formatDate($lastAny), 'label' => 'Dernier import', 'compact' => true],
             ],
             'societes' => $societes,
+        ];
+    }
+
+    /**
+     * Aperçu chiffré d'une société pour sa carte : total net de la dernière année,
+     * 12 totaux mensuels (mini-courbe) et part de chaque type. Mêmes calculs que le dashboard.
+     */
+    private function summary(string $societe): ?array
+    {
+        try {
+            $batches = ExportBatch::query()
+                ->where('societe', $societe)
+                ->orderByDesc('created_at')
+                ->get(['id', 'societe', 'type', 'original_filename', 'total', 'total_brut', 'period_totals', 'created_at']);
+        } catch (Throwable) {
+            return null;
+        }
+        if ($batches->isEmpty()) {
+            return null;
+        }
+
+        $types = DashboardService::TYPES;
+        $chart = $this->charts->build($batches, $types);
+        $year = array_key_first($chart);
+
+        $months = [];
+        for ($m = 0; $m < 12; $m++) {
+            $months[] = array_sum(array_map(fn ($t) => (float) ($chart[$year][$t]['total'][$m] ?? 0), $types));
+        }
+        $byType = [];
+        foreach ($types as $t) {
+            $byType[$t] = array_sum($chart[$year][$t]['total'] ?? []);
+        }
+        $net = array_sum($byType);
+        $active = array_filter($months, fn ($v) => $v > 0);
+        $best = $active ? array_search(max($active), $months, true) : null;
+
+        return [
+            'year' => $year,
+            'net' => $net,
+            'months' => $months,
+            'activeMonths' => count($active),
+            'best' => $best !== null && $best !== false ? sprintf('M%02d', $best + 1) : null,
+            'shares' => array_map(fn ($v) => $net > 0 ? $v / $net * 100 : 0, $byType),
         ];
     }
 

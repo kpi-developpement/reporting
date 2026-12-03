@@ -52,10 +52,18 @@ final class DashboardService
 
         $years = array_keys($chart);
 
+        // Total net de chaque mois (tous types) pour l'année affichée par défaut : barres des mois.
+        $monthTotals = [];
+        for ($m = 0; $m < 12; $m++) {
+            $monthTotals[] = array_sum(array_map(fn ($t) => (float) ($chart[$years[0]][$t]['total'][$m] ?? 0), self::TYPES));
+        }
+
         return [
             'societe' => $societe,
             'societeLabel' => Societes::label($societe),
             'lastUpdated' => $batches->first()?->created_at,
+            'importCount' => $batches->count(),
+            'monthTotals' => $monthTotals,
             'types' => self::TYPES,
             'totals' => $totals,
             'quality' => $quality,
@@ -64,6 +72,7 @@ final class DashboardService
             'defaultYear' => $years[0],
             // Payload JSON lu par les composants JS (cartes, sparklines, courbe).
             'clientData' => [
+                'societeLabel' => Societes::label($societe),
                 'types' => self::TYPES,
                 'periods' => $periods['data'],
                 'chart' => $chart,

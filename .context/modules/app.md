@@ -3,12 +3,12 @@
 **Path:** `app`
 **Content:** 6 controller, 9 service, 4 entity, 1 config · 20 files
 **Data models:** ExportBatch, ExportRow, User
-**Used by:** `config` (4), `routes-tests` (4), `database` (3), `resources-navigation` (3), `resources-layouts-pages` (2)
+**Used by:** `config` (4), `routes-tests` (4), `database` (3), `resources-navigation` (3), `resources-pages` (2), `resources-card` (1)
 
 ## Flows (entry → service → repository → model)
 - AdminUserController → User
 - ExportController → ExportBatch → ExportRow
-- AccueilController → AccueilService, UserAccess → Societes, ExportBatch, User → ExportRow
+- AccueilController → AccueilService, UserAccess → ChartDataBuilder, DashboardService, Societes, ExportBatch, User → ExportTypes, PeriodBuilder, QualityCalculator, ExportRow
 - DashboardController → DashboardService, UserAccess → ChartDataBuilder, ExportTypes, PeriodBuilder, QualityCalculator, Societes +2 → ExportRow
 
 ## Files
@@ -217,45 +217,6 @@ class DashboardController extends Controller
 }
 ```
 
-### app/Http/Middleware/EnsureUserAccess.php · signatures only
-```php
-<?php
-
-namespace App\Http\Middleware;
-
-use Closure;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpFoundation\Response;
-
-class EnsureUserAccess
-{
-    public function handle(
-        Request $request,
-        Closure $next,
-        string ...$roles
-    ): Response { … }
-}
-```
-
-### app/Models/EnsureUserAccess.php · signatures only
-```php
-<?php
-
-namespace App\Http\Middleware;
-
-use Closure;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpFoundation\Response;
-
-class EnsureUserAccess
-{
-    public function handle(Request $request, Closure $next, string ...$roles): Response
-    { … }
-}
-```
-
 ### app/Models/ExportBatch.php
 ```php
 <?php
@@ -394,7 +355,13 @@ use Throwable;
 
 final class AccueilService
 {
+    public function __construct(private readonly ChartDataBuilder $charts)
+    { … }
+
     public function build(UserAccess $access): array
+    { … }
+
+    private function summary(string $societe): ?array
     { … }
 
     private function formatDate(mixed $date): string
@@ -560,3 +527,5 @@ final class UserAccess
     { … }
 }
 ```
+
+_2 files not shown here (token budget): open them from the list above._

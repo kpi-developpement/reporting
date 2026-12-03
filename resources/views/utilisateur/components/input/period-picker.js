@@ -20,17 +20,24 @@ export function initPeriodPicker(root = document) {
         if (e.key === 'Escape' && !menu.hidden) { setOpen(false); toggle.focus(); }
     });
 
-    options.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            options.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-checked', 'false'); });
-            btn.classList.add('is-active');
-            btn.setAttribute('aria-checked', 'true');
-            current.textContent = btn.textContent.trim();
-            setOpen(false);
-            toggle.focus();
-            document.dispatchEvent(new CustomEvent('u:period-change', {
-                detail: { key: btn.dataset.key, label: btn.textContent.trim() },
-            }));
-        });
+    const select = (btn, { focus = true } = {}) => {
+        if (!btn) return;
+        options.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-checked', 'false'); });
+        btn.classList.add('is-active');
+        btn.setAttribute('aria-checked', 'true');
+        current.textContent = btn.textContent.trim();
+        setOpen(false);
+        if (focus) toggle.focus({ preventScroll: true });
+        document.dispatchEvent(new CustomEvent('u:period-change', {
+            detail: { key: btn.dataset.key, label: btn.textContent.trim() },
+        }));
+    };
+
+    options.forEach((btn) => btn.addEventListener('click', () => select(btn)));
+
+    // Sélection depuis un autre composant (barres des mois, carte de chaleur…) : `u:period-select` { key }.
+    document.addEventListener('u:period-select', (e) => {
+        const btn = [...options].find((b) => b.dataset.key === e.detail.key);
+        if (btn && !btn.classList.contains('is-active')) select(btn, { focus: false });
     });
 }

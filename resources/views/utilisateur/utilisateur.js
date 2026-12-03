@@ -21,6 +21,10 @@ import { initPeriodPicker } from './components/input/period-picker.js';
 import { initTotalCards } from './components/card/total-card.js';
 import { initSparklines } from './components/chart/sparkline.js';
 import { initEvolutionChart } from './components/chart/evolution-chart.js';
+import { initHeatmap } from './components/chart/heatmap.js';
+import { initMonthBars } from './components/chart/month-bars.js';
+import { initInsights } from './components/card/insight-card.js';
+import { initHeadline } from './components/layout/headline.js';
 
 function readPageData() {
     const el = document.getElementById('u-page-data');
@@ -49,9 +53,13 @@ function boot() {
     initPeriodPicker();
     initOdometers();
     initDonuts();
+    initHeadline(document, data);
     initTotalCards(document, data);
     initSummaryBand(document, data);
+    initMonthBars();
+    initInsights(document, data);
     initSparklines(document, data);
+    initHeatmap(document, data);
     initEvolutionChart(document, data);
     initCountUp();
 

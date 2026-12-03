@@ -16,7 +16,7 @@
 
     @vite(['resources/views/utilisateur/utilisateur.css', 'resources/views/utilisateur/utilisateur.js'])
 </head>
-<body class="u-body" data-page="@yield('page')">
+<body class="u-body" data-page="@yield('page')" data-tint="{{ $tint ?? 'brand' }}">
     <x-ui::animation.scroll-progress />
     <x-ui::animation.backdrop />
     <x-ui::microinteraction.cursor />

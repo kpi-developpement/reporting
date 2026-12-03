@@ -2,7 +2,7 @@
 # Module `resources/text`
 **Path:** `resources/views/utilisateur/ui/text`
 **Content:** 15 page · 15 files
-**Used by:** `resources-card` (4), `resources-animation` (1), `resources-chart` (1)
+**Used by:** `resources-card` (6), `resources-chart` (2), `resources-layout` (2), `resources-animation` (1)
 
 ## Files
 - `resources/views/utilisateur/ui/text/badge.blade.php` · page
@@ -68,13 +68,25 @@
 }
 ```
 
-### resources/views/utilisateur/ui/text/format.js · signatures only
+### resources/views/utilisateur/ui/text/format.js
 ```js
 const money = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const signedPercent = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'always' });
 
 export const formatMoney = (n) => money.format(Number.isFinite(n) ? n : 0);
 
-export function formatCompact(n) { … }
+export function formatCompact(n) {
+    const a = Math.abs(n);
+    if (a >= 1_000_000) return `${compact.format(n / 1_000_000)} M€`;
+    if (a >= 1_000) return `${compact.format(n / 1_000)} k€`;
+    return `${Math.round(n)} €`;
+}
+
+export const formatPercent = (n) => percent.format(Number.isFinite(n) ? n : 0);
+export const formatSignedPercent = (n) => signedPercent.format(Number.isFinite(n) ? n : 0);
+export const monthLabel = (i) => `M${String(i + 1).padStart(2, '0')}`;
 ```
 
 ### resources/views/utilisateur/ui/text/kicker.blade.php

@@ -17,7 +17,7 @@
     position: absolute; inset: 0;
     background:
         radial-gradient(34vmax 34vmax at 12% 82%, rgb(236 72 153 / 0.10), transparent 70%),
-        conic-gradient(from 200deg at 50% -10%, transparent 0deg, rgb(99 102 241 / 0.10) 40deg, transparent 95deg, rgb(6 182 212 / 0.08) 150deg, transparent 210deg);
+        conic-gradient(from 200deg at 50% -10%, transparent 0deg, rgb(var(--u-tint-1-rgb) / 0.10) 40deg, transparent 95deg, rgb(6 182 212 / 0.08) 150deg, transparent 210deg);
 }
 /* Grille : fixe, fondue vers le bas */
 .u-backdrop::after {
@@ -38,9 +38,9 @@
     will-change: transform;
     transition: translate 1.4s var(--u-ease-out);
 }
-.u-backdrop__blob--1 { width: 62vmax; height: 62vmax; top: -24vmax; left: -18vmax; background: radial-gradient(circle closest-side, rgb(99 102 241 / 0.30), transparent); animation: u-drift-1 24s ease-in-out infinite alternate; }
-.u-backdrop__blob--2 { width: 56vmax; height: 56vmax; bottom: -26vmax; right: -16vmax; background: radial-gradient(circle closest-side, rgb(6 182 212 / 0.26), transparent); animation: u-drift-2 28s ease-in-out infinite alternate; }
-.u-backdrop__blob--3 { width: 40vmax; height: 40vmax; top: 18%; left: 46%; background: radial-gradient(circle closest-side, rgb(139 92 246 / 0.20), transparent); animation: u-drift-3 32s ease-in-out infinite alternate; }
+.u-backdrop__blob--1 { width: 62vmax; height: 62vmax; top: -24vmax; left: -18vmax; background: radial-gradient(circle closest-side, rgb(var(--u-tint-1-rgb) / 0.30), transparent); animation: u-drift-1 24s ease-in-out infinite alternate; }
+.u-backdrop__blob--2 { width: 56vmax; height: 56vmax; bottom: -26vmax; right: -16vmax; background: radial-gradient(circle closest-side, rgb(var(--u-tint-2-rgb) / 0.26), transparent); animation: u-drift-2 28s ease-in-out infinite alternate; }
+.u-backdrop__blob--3 { width: 40vmax; height: 40vmax; top: 18%; left: 46%; background: radial-gradient(circle closest-side, rgb(var(--u-tint-3-rgb) / 0.20), transparent); animation: u-drift-3 32s ease-in-out infinite alternate; }
 
 @keyframes u-drift-1 { 50% { transform: translate3d(10vw, 6vh, 0) scale(1.12); } 100% { transform: translate3d(3vw, 14vh, 0) scale(0.96); } }
 @keyframes u-drift-2 { 50% { transform: translate3d(-8vw, -5vh, 0) scale(1.08); } 100% { transform: translate3d(-3vw, -12vh, 0) scale(1.16); } }

@@ -2,7 +2,7 @@
 # Module `resources/input`
 **Path:** `resources/views/utilisateur/components/input`
 **Content:** 8 page · 8 files
-**Used by:** `resources-utilisateur` (2), `resources-chart` (1)
+**Used by:** `resources-utilisateur` (2)
 
 ## Files
 - `resources/views/utilisateur/components/input/period-picker.blade.php` · page
@@ -105,7 +105,7 @@ export function initPeriodPicker(root = document) { … }
 ### resources/views/utilisateur/components/input/segmented.blade.php
 ```php
 {{-- Groupe de boutons exclusifs (« pills »).
-     Props : options = [['value' => 'ALL', 'label' => 'Tous', 'swatch' => '#hex'?]], selected, name (data-u-segmented),
+     Props : options = [['value' => 'ALL', 'label' => 'Tous', 'swatch' => '#hex'?, 'icon' => 'fa-…'?]], selected, name (data-u-segmented),
              tone = dark|light. --}}
 @props(['options', 'selected' => null, 'name', 'tone' => 'dark', 'label' => null])
 <div {{ $attributes->merge(['class' => "u-segmented u-segmented--{$tone}"]) }}
@@ -117,6 +117,7 @@ export function initPeriodPicker(root = document) { … }
                 class="u-segmented__item u-press {{ $isOn ? 'is-active' : '' }}"
                 data-value="{{ $option['value'] }}"
                 aria-pressed="{{ $isOn ? 'true' : 'false' }}">
+            @isset($option['icon'])<i class="fa-solid {{ $option['icon'] }}" aria-hidden="true"></i>@endisset
             @isset($option['swatch'])<span class="u-segmented__swatch" style="background: {{ $option['swatch'] }}" aria-hidden="true"></span>@endisset
             {{ $option['label'] }}
         </button>
