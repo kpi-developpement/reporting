@@ -19,7 +19,7 @@ utilisateur/
 │   └── feedback/                  alert
 ├── ui/                            <x-ui::dossier.nom />
 │   ├── theme/                     tokens.css (TOUTE la charte), base.css
-│   ├── animation/                 backdrop, particles, reveal, count-up, word-reveal, motion.js, reduced-motion
+│   ├── animation/                 backdrop (grille interactive), reveal, count-up, word-reveal, motion.js, reduced-motion
 │   ├── microinteraction/          ripple, spotlight (halo + tilt), live-dot, press
 │   └── text/                      page-title, section-title, kicker, badge, money, format.js
 ├── utilisateur.css                entrée Vite : importe tous les .css

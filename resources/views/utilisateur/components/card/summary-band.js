@@ -44,6 +44,7 @@ export function initSummaryBand(root = document, data = {}) {
             const pct = net > 0 ? (nets[t] / net) * 100 : 0;
             const p = band.querySelector(`[data-u-summary-pct="${t}"]`);
             if (p) p.textContent = `${pctFmt.format(pct)} %`;
+            band.querySelector(`[data-u-summary-row="${t}"]`)?.style.setProperty('--w', (pct / 100).toFixed(4));
         });
     };
 

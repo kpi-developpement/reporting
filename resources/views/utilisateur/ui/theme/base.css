@@ -7,7 +7,7 @@ html { scroll-behavior: smooth; }
 .u-body {
     margin: 0;
     min-height: 100vh;
-    background: linear-gradient(180deg, var(--u-bg-top) 0%, var(--u-bg) 55%, #eceffd 100%);
+    background: linear-gradient(180deg, var(--u-bg-top) 0%, var(--u-bg) 55%, color-mix(in srgb, var(--u-bg), rgb(var(--u-brand-rgb)) 5%) 100%);
     color: var(--u-ink-900);
     font-family: var(--u-font-sans);
     font-size: var(--u-text-md);

@@ -11,7 +11,7 @@
 .u-heat__icon {
     display: grid; place-items: center;
     width: 40px; height: 40px; border-radius: 13px;
-    background: linear-gradient(135deg, #f97316, #ec4899 50%, #7c3aed);
+    background: linear-gradient(135deg, #f97316, #ec4899 45%, var(--u-blue));
     color: #fff; font-size: 15px;
     box-shadow: 0 10px 22px -10px rgb(236 72 153 / 0.7);
 }
@@ -19,7 +19,7 @@
 .u-heat__heading h3 { margin: 0 0 2px; font-family: var(--u-font-display); font-size: 17px; color: var(--u-ink-900); }
 .u-heat__heading p { margin: 0; font-size: 12.5px; color: var(--u-ink-500); }
 .u-heat__scale { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; color: var(--u-ink-400); }
-.u-heat__ramp { width: 90px; height: 8px; border-radius: 8px; background: linear-gradient(90deg, #eef0ff, #a5b4fc, #4f46e5); }
+.u-heat__ramp { width: 90px; height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--u-blue-50), var(--u-brand-light), var(--u-blue)); }
 
 .u-heat__scroll { overflow-x: auto; margin-inline: -6px; padding: 0 6px 4px; scrollbar-width: thin; }
 .u-heat__table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 5px; table-layout: fixed; }
@@ -41,7 +41,7 @@
     white-space: nowrap;
 }
 .u-heat__dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 3px; background: var(--u-grad, var(--u-grad-brand)); vertical-align: 1px; }
-.u-heat__totalrow { --u-accent: #4f46e5; }
+.u-heat__totalrow { --u-accent: var(--u-blue); }
 
 .u-heat__table td { padding: 0; }
 .u-heat__cell {
@@ -49,7 +49,7 @@
     display: grid; place-items: center;
     height: 40px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--u-accent, #4f46e5) calc(var(--a) * 100%), #f4f5fd);
+    background: color-mix(in srgb, var(--u-accent, var(--u-blue)) calc(var(--a) * 100%), var(--u-surface-muted));
     font-family: var(--u-font-mono); font-size: 11px;
     color: var(--u-ink-700);
     cursor: default;

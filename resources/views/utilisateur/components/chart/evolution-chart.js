@@ -8,10 +8,21 @@ import { prefersReducedMotion, tween } from '../../ui/animation/motion.js';
 import { formatMoney, formatCompact, formatPercent, formatSignedPercent, monthLabel } from '../../ui/text/format.js';
 import { seriesStyle, MONTHS_SHORT, MONTHS_FULL } from './series.js';
 
-const INK = {
-    axis: '#8a8fc4', month: '#b4b8e6', grid: 'rgba(165, 180, 252, 0.09)', base: 'rgba(165, 180, 252, 0.26)',
-    dot: '#0d0f2e', label: '#c7d2fe', avg: 'rgba(199, 210, 254, 0.55)',
-};
+// Encres du canvas : lues dans le thème (bleu Kyntus / vert Tesseo) au démarrage.
+const INK = {};
+function readInk(el) {
+    const css = getComputedStyle(el);
+    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const light = v('--u-brand-light-rgb', '147 197 253');
+    const brand = v('--u-brand-rgb', '37 99 235');
+    Object.assign(INK, {
+        axis: v('--u-dark-ink-muted', '#8a9dc8'), month: v('--u-dark-ink-soft', '#b6c7ec'),
+        grid: `rgb(${light} / 0.09)`, faint: `rgb(${light} / 0.04)`, base: `rgb(${light} / 0.26)`,
+        hover: `rgb(${light} / 0.55)`, band: `rgb(${light} / 0.16)`, bandTop: `rgb(${light} / 0)`,
+        dot: v('--u-dark-2', '#0a1838'), label: v('--u-brand-pale', '#bfdbfe'), avg: `rgb(${light} / 0.55)`,
+        brand: `rgb(${brand})`, brandPill: `rgb(${brand} / 0.92)`, navy: v('--u-navy', '#0b1f4d'), pillDark: `rgb(${v('--u-dark-3-rgb', '5 13 34')} / 0.85)`,
+    });
+}
 const MODE_LABEL = { lines: 'vue courbes', bars: 'vue barres empilées', cumul: 'vue cumul' };
 const METRIC_LABEL = { total: 'Total net', brut: 'Total brut' };
 const MONTH_NAME = MONTHS_FULL.map((m) => m.split('· ')[1] || m);
@@ -19,6 +30,7 @@ const MONTH_NAME = MONTHS_FULL.map((m) => m.split('· ')[1] || m);
 export function initEvolutionChart(root = document, data = {}) {
     const section = root.querySelector('[data-u-evolution]');
     if (!section) return;
+    readInk(section);
 
     const canvas = section.querySelector('[data-u-evolution-canvas]');
     const stage = section.querySelector('[data-u-evolution-stage]');
@@ -144,7 +156,7 @@ export function initEvolutionChart(root = document, data = {}) {
             const x = Math.round(xAt(i)) + 0.5;
             if (!bars) {
                 gctx.beginPath(); gctx.moveTo(x, padT); gctx.lineTo(x, yBase);
-                gctx.strokeStyle = 'rgba(165, 180, 252, 0.04)'; gctx.lineWidth = 1; gctx.stroke();
+                gctx.strokeStyle = INK.faint; gctx.lineWidth = 1; gctx.stroke();
             }
             gctx.fillStyle = INK.month;
             if (i % labelStep === 0) gctx.fillText(MONTHS_SHORT[i], x, yBase + 14);
@@ -245,7 +257,7 @@ export function initEvolutionChart(root = document, data = {}) {
                     });
                     if (cost < bestCost) { bestCost = cost; best = i; }
                 }
-                placed.push(pill(actx, xAt(best), y, text, { bg: 'rgba(79, 70, 229, 0.92)' }));
+                placed.push(pill(actx, xAt(best), y, text, { bg: INK.brandPill }));
             };
         };
 
@@ -257,7 +269,7 @@ export function initEvolutionChart(root = document, data = {}) {
                 const isPeak = v === max;
                 if (colW < 44 && !isPeak) return;
                 const r = pill(actx, xAt(i), yAt(v) - 14, isPeak ? `★ ${formatCompact(v)}` : formatCompact(v), {
-                    bg: isPeak ? '#f59e0b' : 'rgba(13, 15, 46, 0.85)', fg: isPeak ? '#1e1b4b' : INK.label,
+                    bg: isPeak ? '#f59e0b' : INK.pillDark, fg: isPeak ? INK.navy : INK.label,
                 });
                 placed.push(r);
             });
@@ -328,17 +340,17 @@ export function initEvolutionChart(root = document, data = {}) {
         const colW = geom.colW;
 
         const band = ctx.createLinearGradient(0, padT, 0, geom.yBase);
-        band.addColorStop(0, 'rgba(129, 140, 248, 0)');
-        band.addColorStop(1, 'rgba(129, 140, 248, 0.16)');
+        band.addColorStop(0, INK.bandTop);
+        band.addColorStop(1, INK.band);
         ctx.fillStyle = band;
         ctx.fillRect(x - colW / 2, padT - 10, colW, geom.yBase - padT + 10);
         if (!geom.bars) {
             ctx.beginPath(); ctx.moveTo(x, padT - 10); ctx.lineTo(x, geom.yBase);
-            ctx.strokeStyle = 'rgba(165, 180, 252, 0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.strokeStyle = INK.hover; ctx.lineWidth = 1.5; ctx.stroke();
         }
 
         rrect(ctx, x - 23, geom.yBase + 8, 46, 22, 11);
-        ctx.fillStyle = '#4f46e5'; ctx.fill();
+        ctx.fillStyle = INK.brand; ctx.fill();
         ctx.font = '800 12px "Inter", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         ctx.fillStyle = '#fff';

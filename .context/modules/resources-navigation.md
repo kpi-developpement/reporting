@@ -51,7 +51,7 @@
 .u-brand__halo {
     position: absolute; inset: -3px; z-index: -1;
     border-radius: 15px;
-    background: conic-gradient(from 0deg, #6366f1, #22d3ee, #a855f7, #6366f1);
+    background: conic-gradient(from 0deg, var(--u-blue-400), var(--u-cyan), var(--u-brand-3), var(--u-blue), var(--u-blue-400));
     opacity: 0;
     transition: opacity 0.4s ease;
     animation: u-spin 3s linear infinite paused;
@@ -198,7 +198,7 @@ export function initClock(root = document) { … }
 .u-topbar__beam::before {
     content: ""; position: absolute; top: 0; left: 0;
     width: 40%; height: 100%;
-    background: linear-gradient(90deg, transparent, #6366f1, #22d3ee, transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--u-brand-2-rgb)), var(--u-cyan), transparent);
     will-change: transform;
     animation: u-topbar-beam 6s var(--u-ease-std) infinite;
 }
@@ -349,7 +349,7 @@ export function initTopbar(root = document) { … }
 .u-user__avatar::before {
     content: ""; position: absolute; inset: 0; z-index: -1;
     border-radius: 50%;
-    background: conic-gradient(from 0deg, #6366f1, #22d3ee, #a855f7, #f43f5e, #6366f1);
+    background: conic-gradient(from 0deg, var(--u-blue-400), var(--u-cyan), var(--u-brand-3), var(--u-blue), var(--u-blue-400));
     animation: u-spin 4s linear infinite paused;
 }
 .u-user__toggle:hover .u-user__avatar::before { animation-play-state: running; }

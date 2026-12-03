@@ -8,8 +8,8 @@
 ## Files
 - `resources/views/utilisateur/components/card/card.css` · page
 - `resources/views/utilisateur/components/card/insight-card.blade.php` · page
-- `resources/views/utilisateur/components/card/insight-card.css` · page
-- `resources/views/utilisateur/components/card/insight-card.js` · page · ~1.7k tok
+- `resources/views/utilisateur/components/card/insight-card.css` · page · ~1.6k tok
+- `resources/views/utilisateur/components/card/insight-card.js` · page · ~2.4k tok
 - `resources/views/utilisateur/components/card/quality-card.blade.php` · page
 - `resources/views/utilisateur/components/card/quality-card.css` · page · ~1.9k tok
 - `resources/views/utilisateur/components/card/societe-card.blade.php` · page
@@ -17,7 +17,7 @@
 - `resources/views/utilisateur/components/card/stat-card.blade.php` · page
 - `resources/views/utilisateur/components/card/stat-card.css` · page
 - `resources/views/utilisateur/components/card/summary-band.blade.php` · page
-- `resources/views/utilisateur/components/card/summary-band.css` · page · ~1.8k tok
+- `resources/views/utilisateur/components/card/summary-band.css` · page · ~2.0k tok
 - `resources/views/utilisateur/components/card/summary-band.js` · page
 - `resources/views/utilisateur/components/card/total-card.blade.php` · page
 - `resources/views/utilisateur/components/card/total-card.css` · page · ~1.9k tok
@@ -28,8 +28,8 @@
 ### resources/views/utilisateur/components/card/insight-card.blade.php
 ```php
 {{-- « Points clés » : phrases calculées automatiquement pour la période choisie
-     (type en tête, plus forte évolution, taux net/brut, meilleur mois, rang du mois…).
-     Remplie par insight-card.js ; suit u:period-change. --}}
+     (type en tête, plus forte évolution, taux net/brut, meilleur mois, rang du mois…)
+     + frise des 12 mois importés (cliquable). Remplie par insight-card.js ; suit u:period-change. --}}
 @props(['delay' => 0])
 <aside {{ $attributes->merge(['class' => 'u-insights u-reveal']) }} data-u-insights data-u-border-glow style="--d: {{ $delay }}ms" aria-labelledby="u-insights-title">
     <span class="u-border-glow" aria-hidden="true"></span>
@@ -41,6 +41,21 @@
         </span>
     </header>
     <ol class="u-insights__list" data-u-insights-list aria-live="polite"></ol>
+
+    <div class="u-insights__cover" data-u-insights-cover>
+        <div class="u-insights__cover-head">
+            <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> Mois importés · <b data-u-cover-year>—</b></span>
+            <b class="u-num" data-u-cover-count>0 / 12</b>
+        </div>
+        <div class="u-insights__months" role="group" aria-label="Mois importés">
+            @for ($i = 1; $i <= 12; $i++)
+                <button type="button" class="u-insights__month" data-m="{{ $i }}" disabled style="--i: {{ $i - 1 }}">
+                    <span class="u-insights__month-fill" aria-hidden="true"></span>
+                    <span class="u-insights__month-label">{{ sprintf('%02d', $i) }}</span>
+                </button>
+            @endfor
+        </div>
+    </div>
     <footer class="u-insights__foot">
         <i class="fa-solid fa-bolt" aria-hidden="true"></i> Calculé à partir des exports importés.
     </footer>
@@ -230,17 +245,20 @@ export function initInsights(root = document, data = {}) { … }
     <span class="u-kpi__orb u-kpi__orb--1" aria-hidden="true"></span>
     <span class="u-kpi__orb u-kpi__orb--2" aria-hidden="true"></span>
 
+    <header class="u-kpi__head">
+        <span class="u-kpi__eyebrow">
+            <span class="u-kpi__eyebrow-icon" aria-hidden="true"><i class="fa-solid fa-sack-dollar"></i></span>
+            Total net cumulé · <span data-u-summary-period>{{ $totals[0]['periodLabel'] ?? '' }}</span>
+        </span>
+        <x-ui::text.trend data-u-summary-trend />
+    </header>
+
     <div class="u-kpi__body">
         <div class="u-kpi__main">
-            <span class="u-kpi__eyebrow">
-                <span class="u-kpi__eyebrow-icon" aria-hidden="true"><i class="fa-solid fa-sack-dollar"></i></span>
-                Total net cumulé · <span data-u-summary-period>{{ $totals[0]['periodLabel'] ?? '' }}</span>
-            </span>
             {{-- --n = nombre de caractères du montant : la taille du chiffre s'adapte à la largeur dispo --}}
             <div class="u-kpi__amount" style="--n: {{ mb_strlen(number_format($sum, 2, ',', ' ')) }}">
                 <x-ui::text.odometer :value="$sum" data-u-summary-net />
             </div>
-            <x-ui::text.trend data-u-summary-trend />
             <dl class="u-kpi__facts">
                 <div><dt>Total brut</dt><dd><x-ui::text.money :value="$sumBrut" data-u-summary-brut /></dd></div>
                 <div><dt>Écart brut − net</dt><dd><x-ui::text.money :value="$sumBrut - $sum" data-u-summary-gap /></dd></div>
@@ -253,10 +271,11 @@ export function initInsights(root = document, data = {}) { … }
             <ul class="u-kpi__legend" aria-label="Part de chaque type">
                 @foreach ($totals as $t)
                     @php $pct = $sum > 0 ? $t['net'] / $sum * 100 : 0; @endphp
-                    <li class="u-kpi__chip" data-type="{{ $t['type'] }}" data-u-summary-row="{{ $t['type'] }}" tabindex="0">
+                    <li class="u-kpi__chip" data-type="{{ $t['type'] }}" data-u-summary-row="{{ $t['type'] }}" tabindex="0" style="--w: {{ round($pct / 100, 4) }}">
                         <span class="u-kpi__chip-dot" aria-hidden="true"></span>
                         <b>{{ $t['type'] }}</b>
                         <span class="u-num" data-u-summary-pct="{{ $t['type'] }}">{{ number_format($pct, 1, ',', ' ') }} %</span>
+                        <span class="u-kpi__chip-bar" aria-hidden="true"><i></i></span>
                     </li>
                 @endforeach
             </ul>

@@ -10,7 +10,7 @@
     .u-backdrop__blob { animation: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .u-backdrop__beam, .u-backdrop__particles, .u-cursor { display: none !important; }
+    .u-backdrop__beam, .u-backdrop__spot, .u-backdrop__cell, .u-backdrop__trail, .u-cursor { display: none !important; }
     .u-backdrop__blob, .u-orb *, .u-orb__core { animation: none !important; }
     .u-orb__chart path { stroke-dashoffset: 0 !important; }
 }

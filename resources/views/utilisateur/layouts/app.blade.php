@@ -1,11 +1,12 @@
 {{-- Layout commun des pages utilisateur.
      Sections : title, page, content. Variables : $access (requis), $active (onglet de la barre). --}}
 <!DOCTYPE html>
-<html lang="fr">
+@php $tint = $tint ?? 'brand'; @endphp
+<html lang="fr" data-tint="{{ $tint }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1e1b4b">
+    <meta name="theme-color" content="{{ $tint === 'tesseo' ? '#022c22' : '#0b1f4d' }}">
     <script>document.documentElement.classList.add('js')</script>
     <title>@yield('title', 'Accueil') · Reporting</title>
 
@@ -16,7 +17,7 @@
 
     @vite(['resources/views/utilisateur/utilisateur.css', 'resources/views/utilisateur/utilisateur.js'])
 </head>
-<body class="u-body" data-page="@yield('page')" data-tint="{{ $tint ?? 'brand' }}">
+<body class="u-body" data-page="@yield('page')">
     <x-ui::animation.scroll-progress />
     <x-ui::animation.backdrop />
     <x-ui::microinteraction.cursor />

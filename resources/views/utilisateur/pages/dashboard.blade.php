@@ -19,7 +19,10 @@
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             <b>{{ $societeLabel }}</b>
         </nav>
-        <x-ui::text.page-title :text="'Exports '.$societeLabel" />
+        <div class="u-band__title u-rise" style="--d: 120ms">
+            <span class="u-band__emblem" aria-hidden="true"><i class="fa-solid {{ $societeIcon }}"></i></span>
+            <x-ui::text.page-title :text="'Exports '.$societeLabel" />
+        </div>
         <p class="u-band__sentence u-rise" style="--d: 260ms" data-u-headline>
             Sur l'année {{ $year }}, {{ $societeLabel }} totalise <b class="u-num">{{ number_format($grandNet, 2, ',', ' ') }} €</b> nets.
         </p>
@@ -37,9 +40,13 @@
         </div>
 
         <x-slot:aside>
-            <span class="u-band__aside-label">Période affichée</span>
-            <x-u::input.period-picker :options="$periodOptions" class="u-rise" style="--d: 200ms" />
-            <span class="u-band__aside-hint">Année complète ou mois par mois</span>
+            <div class="u-band__panel u-rise" style="--d: 220ms">
+                <div class="u-band__panel-head">
+                    <span class="u-band__aside-label">Période affichée</span>
+                    <x-u::input.period-picker :options="$periodOptions" />
+                </div>
+                <x-u::chart.year-pulse :year="$year" />
+            </div>
         </x-slot:aside>
     </x-u::layout.band>
 

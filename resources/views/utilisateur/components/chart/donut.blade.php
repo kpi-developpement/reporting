@@ -11,7 +11,7 @@
         <circle class="u-donut__track" cx="60" cy="60" r="48" pathLength="100" />
         @foreach ($items as $item)
             @php $pct = $sum > 0 ? $item['value'] / $sum * 100 : 0; @endphp
-            <circle class="u-donut__seg" data-type="{{ $item['type'] }}" data-u-donut-seg="{{ $item['type'] }}"
+            <circle class="u-donut__seg{{ $pct <= 0 ? ' is-zero' : '' }}" data-type="{{ $item['type'] }}" data-u-donut-seg="{{ $item['type'] }}"
                     cx="60" cy="60" r="48" pathLength="100"
                     style="--len: {{ max(0, round($pct - $gap, 3)) }}; --off: {{ round(-$offset, 3) }}" />
             @php $offset += $pct; @endphp

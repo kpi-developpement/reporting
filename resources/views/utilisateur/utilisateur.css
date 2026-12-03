@@ -54,6 +54,7 @@
 @import './components/chart/donut.css';
 @import './components/chart/month-bars.css';
 @import './components/chart/mini-area.css';
+@import './components/chart/year-pulse.css';
 @import './components/chart/heatmap.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
@@ -63,6 +64,7 @@
 /* Pages */
 @import './pages/hero.css';
 @import './pages/dashboard.css';
+@import './pages/login.css';
 
 /* Toujours en dernier */
 @import './ui/animation/reduced-motion.css';

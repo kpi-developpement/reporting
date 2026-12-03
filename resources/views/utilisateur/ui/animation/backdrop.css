@@ -1,8 +1,8 @@
 /* ==========================================================================
    Fond vivant — optimisé GPU.
    Règle d'or : on n'anime QUE transform / translate / opacity, et le moins de calques possible.
-   Les décors fixes (aurore, grille, grain) sont peints une seule fois dans .u-backdrop
-   (::before / ::after) : ils ne coûtent rien pendant le scroll ou les animations.
+   Les décors fixes (aurore, grain, grille de base) sont peints une seule fois : ils ne coûtent
+   rien pendant le scroll. La grille interactive ne fait que déplacer des calques (transform).
    ========================================================================== */
 .u-backdrop {
     position: fixed; inset: 0; z-index: 0;
@@ -11,26 +11,14 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 }
 
-/* Aurore + halo rose : fixes */
+/* Aurore + halo d'ambiance : fixes */
 .u-backdrop::before {
     content: "";
     position: absolute; inset: 0;
     background:
-        radial-gradient(34vmax 34vmax at 12% 82%, rgb(236 72 153 / 0.10), transparent 70%),
-        conic-gradient(from 200deg at 50% -10%, transparent 0deg, rgb(var(--u-tint-1-rgb) / 0.10) 40deg, transparent 95deg, rgb(6 182 212 / 0.08) 150deg, transparent 210deg);
+        radial-gradient(34vmax 34vmax at 12% 82%, rgb(var(--u-tint-3-rgb) / 0.10), transparent 70%),
+        conic-gradient(from 200deg at 50% -10%, transparent 0deg, rgb(var(--u-tint-1-rgb) / 0.10) 40deg, transparent 95deg, rgb(var(--u-tint-2-rgb) / 0.08) 150deg, transparent 210deg);
 }
-/* Grille : fixe, fondue vers le bas */
-.u-backdrop::after {
-    content: "";
-    position: absolute; inset: 0;
-    background-image:
-        linear-gradient(rgb(var(--u-brand-rgb) / 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgb(var(--u-brand-rgb) / 0.045) 1px, transparent 1px);
-    background-size: 52px 52px;
-    -webkit-mask-image: radial-gradient(ellipse at 50% 15%, #000 30%, transparent 78%);
-    mask-image: radial-gradient(ellipse at 50% 15%, #000 30%, transparent 78%);
-}
-
 /* 1. Halos colorés : dérive lente (animation) + parallax souris (translate posé en JS) */
 .u-backdrop__blob {
     position: absolute; z-index: 1;
@@ -62,25 +50,81 @@
     100% { transform: translate3d(130vw, 0, 0) rotate(24deg); opacity: 0; }
 }
 
-/* 3. « Lampe » : halo lumineux de taille fixe qui suit la souris (translate seulement) */
-.u-backdrop__lamp {
-    position: absolute; z-index: 1; top: 0; left: 0;
-    width: 640px; height: 640px; margin: -320px 0 0 -320px;
+/* 4. Grille bleue (verte sur Tesseo) — base fixe : lignes + points aux croisements, peinte une fois. */
+.u-backdrop__grid,
+.u-backdrop__spot-grid {
+    background-image:
+        radial-gradient(circle at 0.5px 0.5px, rgb(var(--u-tint-1-rgb) / var(--dot-a)) 1.3px, transparent 1.8px),
+        linear-gradient(rgb(var(--u-tint-1-rgb) / var(--line-a)) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(var(--u-tint-1-rgb) / var(--line-a)) 1px, transparent 1px);
+    background-size: var(--u-grid) var(--u-grid);
+}
+.u-backdrop__grid {
+    --line-a: 0.08; --dot-a: 0.24;
+    position: absolute; inset: 0; z-index: 0;
+    -webkit-mask-image: radial-gradient(140% 100% at 50% 0%, #000 30%, rgb(0 0 0 / 0.45) 70%, rgb(0 0 0 / 0.2) 100%);
+    mask-image: radial-gradient(140% 100% at 50% 0%, #000 30%, rgb(0 0 0 / 0.45) 70%, rgb(0 0 0 / 0.2) 100%);
+}
+
+/* 5. Projecteur : une fenêtre ronde (taille fixe) qui suit la souris et révèle une grille plus vive.
+      La fenêtre se déplace (transform) ; sa grille intérieure (à peine plus grande que la fenêtre)
+      est décalée du reste de la division par la taille d'une case : les lignes restent pile alignées
+      sur la grille de base. Aucun repeint, 2 petits calques GPU. */
+.u-backdrop__spot {
+    --r: 280px;
+    position: absolute; top: 0; left: 0; z-index: 2;
+    width: calc(var(--r) * 2); height: calc(var(--r) * 2);
     border-radius: 50%;
-    background: radial-gradient(circle closest-side, rgb(var(--u-brand-2-rgb) / 0.13), rgb(6 182 212 / 0.05) 55%, transparent);
-    will-change: transform;
-    transform: translate3d(50vw, 30vh, 0);
+    overflow: hidden;
+    /* Le halo lumineux (ex-« lampe ») est le fond du projecteur : un seul calque mobile. */
+    background: radial-gradient(circle closest-side, rgb(var(--u-tint-1-rgb) / 0.16), rgb(var(--u-tint-2-rgb) / 0.06) 55%, transparent);
+    -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgb(0 0 0 / 0.6) 40%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 0%, rgb(0 0 0 / 0.6) 40%, transparent 100%);
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
     opacity: 0;
-    transition: opacity 0.6s ease;
+    visibility: hidden; /* hors composition tant que la souris n'est pas sur la page */
+    transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+    will-change: transform;
 }
-.u-backdrop.is-pointer .u-backdrop__lamp { opacity: 1; }
-
-/* 4. Particules (canvas, 30 fps, désactivées sur mobile) */
-.u-backdrop__particles { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; }
-
-/* Mobile / tactile : GPU plus modeste → 2 halos, pas de faisceau ni de lampe. */
-@media (max-width: 760px), (pointer: coarse) {
-    .u-backdrop__blob--3, .u-backdrop__beam, .u-backdrop__lamp, .u-backdrop__particles { display: none; }
+.u-backdrop__spot-grid {
+    --line-a: 0.42; --dot-a: 0.9;
+    position: absolute; top: 0; left: 0;
+    width: calc(var(--r) * 2 + var(--u-grid) * 2); height: calc(var(--r) * 2 + var(--u-grid) * 2);
+    will-change: transform;
 }
+
+/* 6. Case sous la souris : glisse de case en case (transition transform) + traînée qui s'éteint. */
+.u-backdrop__trail { position: absolute; inset: 0; z-index: 2; }
+.u-backdrop__cell,
+.u-backdrop__ghost {
+    position: absolute; top: 0; left: 0; z-index: 2;
+    width: var(--u-grid); height: var(--u-grid);
+    pointer-events: none;
+}
+.u-backdrop__cell {
+    background: rgb(var(--u-tint-1-rgb) / 0.10);
+    box-shadow: inset 0 0 0 1px rgb(var(--u-tint-1-rgb) / 0.55), 0 0 24px rgb(var(--u-tint-1-rgb) / 0.25);
+    opacity: 0;
+    visibility: hidden;
+    transition: transform 0.32s var(--u-ease-out), opacity 0.5s ease, visibility 0s linear 0.5s;
+    will-change: transform;
+}
+.u-backdrop__ghost {
+    background: linear-gradient(135deg, rgb(var(--u-tint-1-rgb) / 0.16), rgb(var(--u-tint-2-rgb) / 0.08));
+    box-shadow: inset 0 0 0 1px rgb(var(--u-tint-1-rgb) / 0.22);
+    opacity: 0;
+}
+/* Onde au clic sur le fond (anneau qui s'agrandit : scale + opacity) */
+.u-backdrop__pulse {
+    position: absolute; top: 0; left: 0; z-index: 2;
+    width: 40px; height: 40px; margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px rgb(var(--u-tint-1-rgb) / 0.6), 0 0 30px rgb(var(--u-tint-1-rgb) / 0.35) inset;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.u-backdrop.is-pointer .u-backdrop__spot,
+.u-backdrop.is-pointer .u-backdrop__cell { opacity: 1; visibility: visible; transition-delay: 0s; }
 
 @keyframes u-spin { to { transform: rotate(360deg); } }

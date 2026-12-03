@@ -14,6 +14,7 @@ export function updateDonut(el, values) {
         const seg = el.querySelector(`[data-u-donut-seg="${type}"]`);
         if (seg) {
             seg.style.setProperty('--len', Math.max(0, pct - gap).toFixed(3));
+            seg.classList.toggle('is-zero', pct <= 0);
             seg.style.setProperty('--off', (-offset).toFixed(3));
         }
         offset += pct;

@@ -14,7 +14,7 @@
     background:
         radial-gradient(120% 80% at 15% 0%, rgb(var(--u-brand-rgb) / 0.22), transparent 55%),
         linear-gradient(165deg, var(--u-dark-1) 0%, var(--u-dark-2) 55%, var(--u-dark-3) 100%);
-    border-color: rgba(96, 165, 250, 0.16);
+    border-color: rgb(var(--u-brand-light-rgb) / 0.16);
     box-shadow: var(--u-shadow-dark);
     transition:
         transform 0.38s var(--u-ease-spring),
@@ -33,7 +33,7 @@
     z-index: 1;
 }
 .u-card--dark:hover {
-    border-color: rgba(147, 197, 253, 0.36);
+    border-color: rgb(var(--u-brand-light-rgb) / 0.36);
     box-shadow: 0 28px 60px rgba(6, 15, 42, 0.3), 0 0 28px var(--u-glow), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .u-card--dark > * { position: relative; z-index: 1; }

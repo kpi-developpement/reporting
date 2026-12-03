@@ -1,6 +1,5 @@
 // Point d'entrée JS de l'interface utilisateur (compilé par Vite).
 // Chaque composant expose une fonction init*() ; on les branche ici.
-import { initParticles } from './ui/animation/particles.js';
 import { initBackdrop } from './ui/animation/backdrop.js';
 import { initScrollProgress } from './ui/animation/scroll-progress.js';
 import { initMagnetic } from './ui/microinteraction/magnetic.js';
@@ -25,6 +24,9 @@ import { initHeatmap } from './components/chart/heatmap.js';
 import { initMonthBars } from './components/chart/month-bars.js';
 import { initInsights } from './components/card/insight-card.js';
 import { initHeadline } from './components/layout/headline.js';
+import { initBand } from './components/layout/band.js';
+import { initYearPulse } from './components/chart/year-pulse.js';
+import { initLogin } from './pages/login.js';
 
 function readPageData() {
     const el = document.getElementById('u-page-data');
@@ -36,7 +38,6 @@ function boot() {
     const data = readPageData();
 
     // Micro-interactions & fond
-    initParticles();
     initBackdrop();
     initScrollProgress();
     initCursor();
@@ -47,13 +48,16 @@ function boot() {
     initRipple();
     initSpotlight();
     initAlerts();
+    initLogin();
 
     // Composants (abonnés aux événements avant le reveal)
     initSegmented();
     initPeriodPicker();
     initOdometers();
     initDonuts();
+    initBand();
     initHeadline(document, data);
+    initYearPulse(document, data);
     initTotalCards(document, data);
     initSummaryBand(document, data);
     initMonthBars();

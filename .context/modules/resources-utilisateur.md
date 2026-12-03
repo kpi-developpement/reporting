@@ -2,7 +2,7 @@
 # Module `resources/utilisateur`
 **Path:** `resources/views/utilisateur/*`
 **Content:** 3 page · 3 files
-**Uses:** `resources-animation` (6), `resources-chart` (5), `resources-microinteraction` (4), `resources-card` (3), `resources-navigation` (3), `resources-input` (2), `resources-feedback` (1), `resources-layout` (1)
+**Uses:** `resources-chart` (6), `resources-animation` (5), `resources-microinteraction` (4), `resources-card` (3), `resources-navigation` (3), `resources-input` (2), `resources-layout` (2), `resources-feedback` (1), `resources-pages` (1)
 
 ## Files
 - `resources/views/utilisateur/README.md` · page
@@ -34,7 +34,7 @@ utilisateur/
 │   └── feedback/                  alert
 ├── ui/                            <x-ui::dossier.nom />
 │   ├── theme/                     tokens.css (TOUTE la charte), base.css
-│   ├── animation/                 backdrop, particles, reveal, count-up, word-reveal, motion.js, reduced-motion
+│   ├── animation/                 backdrop (grille interactive), reveal, count-up, word-reveal, motion.js, reduced-motion
 │   ├── microinteraction/          ripple, spotlight (halo + tilt), live-dot, press
 │   └── text/                      page-title, section-title, kicker, badge, money, format.js
 ├── utilisateur.css                entrée Vite : importe tous les .css
@@ -97,6 +97,7 @@ utilisateur/
 @import './components/chart/donut.css';
 @import './components/chart/month-bars.css';
 @import './components/chart/mini-area.css';
+@import './components/chart/year-pulse.css';
 @import './components/chart/heatmap.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
@@ -105,13 +106,13 @@ utilisateur/
 
 @import './pages/hero.css';
 @import './pages/dashboard.css';
+@import './pages/login.css';
 
 @import './ui/animation/reduced-motion.css';
 ```
 
 ### resources/views/utilisateur/utilisateur.js · signatures only
 ```js
-import { initParticles } from './ui/animation/particles.js';
 import { initBackdrop } from './ui/animation/backdrop.js';
 import { initScrollProgress } from './ui/animation/scroll-progress.js';
 import { initMagnetic } from './ui/microinteraction/magnetic.js';
@@ -136,6 +137,9 @@ import { initHeatmap } from './components/chart/heatmap.js';
 import { initMonthBars } from './components/chart/month-bars.js';
 import { initInsights } from './components/card/insight-card.js';
 import { initHeadline } from './components/layout/headline.js';
+import { initBand } from './components/layout/band.js';
+import { initYearPulse } from './components/chart/year-pulse.js';
+import { initLogin } from './pages/login.js';
 
 function readPageData() { … }
 

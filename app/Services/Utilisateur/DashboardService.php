@@ -61,6 +61,7 @@ final class DashboardService
         return [
             'societe' => $societe,
             'societeLabel' => Societes::label($societe),
+            'societeIcon' => Societes::icon($societe),
             'lastUpdated' => $batches->first()?->created_at,
             'importCount' => $batches->count(),
             'monthTotals' => $monthTotals,

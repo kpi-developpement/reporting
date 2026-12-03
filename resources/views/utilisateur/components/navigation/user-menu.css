@@ -27,7 +27,7 @@
 .u-user__avatar::before {
     content: ""; position: absolute; inset: 0; z-index: -1;
     border-radius: 50%;
-    background: conic-gradient(from 0deg, #6366f1, #22d3ee, #a855f7, #f43f5e, #6366f1);
+    background: conic-gradient(from 0deg, var(--u-blue-400), var(--u-cyan), var(--u-brand-3), var(--u-blue), var(--u-blue-400));
     animation: u-spin 4s linear infinite paused;
 }
 .u-user__toggle:hover .u-user__avatar::before { animation-play-state: running; }

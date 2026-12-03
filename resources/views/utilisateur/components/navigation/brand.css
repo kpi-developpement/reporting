@@ -13,7 +13,7 @@
 .u-brand__halo {
     position: absolute; inset: -3px; z-index: -1;
     border-radius: 15px;
-    background: conic-gradient(from 0deg, #6366f1, #22d3ee, #a855f7, #6366f1);
+    background: conic-gradient(from 0deg, var(--u-blue-400), var(--u-cyan), var(--u-brand-3), var(--u-blue), var(--u-blue-400));
     opacity: 0;
     transition: opacity 0.4s ease;
     animation: u-spin 3s linear infinite paused;

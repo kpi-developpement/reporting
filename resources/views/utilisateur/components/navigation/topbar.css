@@ -45,7 +45,7 @@
 .u-topbar__beam::before {
     content: ""; position: absolute; top: 0; left: 0;
     width: 40%; height: 100%;
-    background: linear-gradient(90deg, transparent, #6366f1, #22d3ee, transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--u-brand-2-rgb)), var(--u-cyan), transparent);
     will-change: transform;
     animation: u-topbar-beam 6s var(--u-ease-std) infinite;
 }

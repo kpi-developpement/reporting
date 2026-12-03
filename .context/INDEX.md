@@ -4,10 +4,10 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Vite, Axios
-**Files mapped:** 187 — php 91, css 51, js 33, bash 2, md 2, json 2, yaml 2, dockerfile 1
+**Files mapped:** 192 — php 92, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Vite, Axios · 187 files
+- `./` — Laravel 12, PHP, Vite, Axios · 192 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
@@ -26,13 +26,13 @@
 - `resources-partials.md` — `resources/views/partials/` · 1 page · words: blade, topbar
 - `resources-utilisateur.md` — `resources/views/utilisateur/` · 3 page
 - `resources-card.md` — `resources/views/utilisateur/components/card/` · 16 page · words: blade, band, insight, summary, total, quality
-- `resources-chart.md` — `resources/views/utilisateur/components/chart/` · 18 page · words: chart, blade, bars, donut, evolution, heatmap
+- `resources-chart.md` — `resources/views/utilisateur/components/chart/` · 21 page · words: chart, blade, bars, donut, evolution, heatmap
 - `resources-feedback.md` — `resources/views/utilisateur/components/feedback/` · 3 page · words: alert, feedback, blade
 - `resources-input.md` — `resources/views/utilisateur/components/input/` · 8 page · words: input, blade, period, picker, segmented, select
-- `resources-layout.md` — `resources/views/utilisateur/components/layout/` · 3 page · words: band, blade
+- `resources-layout.md` — `resources/views/utilisateur/components/layout/` · 4 page · words: band, blade
 - `resources-navigation.md` — `resources/views/utilisateur/components/navigation/` · 11 page · words: navigation, blade, clock, topbar, user, brand
-- `resources-pages.md` — `resources/views/utilisateur/pages/` · 5 page · words: blade, dashboard, accueil
-- `resources-animation.md` — `resources/views/utilisateur/ui/animation/` · 18 page · words: animation, backdrop, blade, progress, reveal, scroll
+- `resources-pages.md` — `resources/views/utilisateur/pages/` · 7 page · words: blade, dashboard, login, accueil
+- `resources-animation.md` — `resources/views/utilisateur/ui/animation/` · 17 page · words: animation, backdrop, blade, progress, reveal, scroll
 - `resources-microinteraction.md` — `resources/views/utilisateur/ui/microinteraction/` · 15 page · words: microinteraction, cursor, blade, dot, live, ripple
 - `resources-text.md` — `resources/views/utilisateur/ui/text/` · 15 page · words: text, blade, title, trend, badge, kicker
 - `resources-theme.md` — `resources/views/utilisateur/ui/theme/` · 2 page · words: theme
@@ -40,7 +40,7 @@
 
 ## Conventions (follow them for new files)
 - controller (8): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
-- page (124): `resources/views/**` (18 dirs) · `.css`
+- page (129): `resources/views/**` (18 dirs) · `.css`
 - service (10): `app/Services/Utilisateur/`, `app/Providers/` (+1 dirs) · `.php`
 - entity (4): `app/Models/` · `.php`
 - test (3): `tests/**` (3 dirs) · name `*Test.php`
@@ -54,6 +54,6 @@
 
 ## ⚠️ Big files — grep or read a line range, never the whole file
 - `resources/views/exports/index.blade.php` ~25.4k tokens
-- `resources/views/utilisateur/components/chart/evolution-chart.js` ~7.7k tokens
+- `resources/views/utilisateur/components/chart/evolution-chart.js` ~7.9k tokens
 - `resources/views/admin/users/index.blade.php` ~6.4k tokens
 - `app/Http/Controllers/ExportController.php` ~5.7k tokens

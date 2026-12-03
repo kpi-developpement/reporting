@@ -14,6 +14,7 @@
 .u-donut.is-drawn .u-donut__seg { stroke-dasharray: var(--len, 0) 100; }
 .u-donut:hover .u-donut__seg { opacity: 0.35; }
 .u-donut .u-donut__seg.is-hover { opacity: 1; stroke-width: 19; }
+.u-donut .u-donut__seg.is-zero { opacity: 0; pointer-events: none; }
 
 .u-donut__center {
     position: absolute; inset: 22%;

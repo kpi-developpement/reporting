@@ -2,7 +2,7 @@
 # Module `resources/text`
 **Path:** `resources/views/utilisateur/ui/text`
 **Content:** 15 page · 15 files
-**Used by:** `resources-card` (6), `resources-chart` (2), `resources-layout` (2), `resources-animation` (1)
+**Used by:** `resources-card` (6), `resources-chart` (3), `resources-layout` (2), `resources-animation` (1)
 
 ## Files
 - `resources/views/utilisateur/ui/text/badge.blade.php` · page
