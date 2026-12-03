@@ -15,6 +15,7 @@
 @import './ui/animation/scroll-progress.css';
 @import './ui/animation/page-transition.css';
 @import './ui/animation/orb.css';
+@import './ui/animation/odometer.css';
 
 /* UI — micro-interactions */
 @import './ui/microinteraction/ripple.css';
@@ -25,6 +26,7 @@
 @import './ui/microinteraction/border-glow.css';
 @import './ui/microinteraction/shine.css';
 @import './ui/microinteraction/cursor.css';
+@import './ui/microinteraction/glare.css';
 
 /* UI — textes */
 @import './ui/text/page-title.css';
@@ -32,8 +34,12 @@
 @import './ui/text/kicker.css';
 @import './ui/text/badge.css';
 @import './ui/text/money.css';
+@import './ui/text/trend.css';
 
 /* Composants */
+@import './components/navigation/brand.css';
+@import './components/navigation/clock.css';
+@import './components/navigation/user-menu.css';
 @import './components/navigation/topbar.css';
 @import './components/feedback/alert.css';
 @import './components/card/card.css';
@@ -43,6 +49,7 @@
 @import './components/card/quality-card.css';
 @import './components/card/summary-band.css';
 @import './components/chart/sparkline.css';
+@import './components/chart/donut.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
 @import './components/input/select.css';

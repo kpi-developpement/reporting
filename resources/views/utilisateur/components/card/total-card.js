@@ -1,37 +1,55 @@
-// Cartes KPI : bascule Brut + Net, et mise à jour des montants à chaque changement de période.
+// Cartes KPI colorées : retournement 3D (net ↔ brut) et mise à jour à chaque changement de période.
 import { formatMoney } from '../../ui/text/format.js';
+import { setOdometer } from '../../ui/animation/odometer.js';
+import { previousPeriod, periodValue, renderTrend } from '../../ui/text/trend.js';
+
+const pctFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function initTotalCards(root = document, data = {}) {
     const cards = root.querySelectorAll('[data-u-total-card]');
     if (!cards.length) return;
+    const types = data.types || [];
+    const periods = data.periods || {};
 
     cards.forEach((card) => {
-        const toggle = card.querySelector('[data-u-total-toggle]');
-        const panel = card.querySelector('[data-u-total-brut-panel]');
-        toggle?.addEventListener('click', () => {
-            const expanded = card.classList.toggle('is-expanded');
-            toggle.setAttribute('aria-pressed', String(expanded));
-            panel?.setAttribute('aria-hidden', String(!expanded));
+        const front = card.querySelector('.u-total__face--front');
+        const back = card.querySelector('.u-total__face--back');
+        card.querySelectorAll('[data-u-flip]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const flipped = card.classList.toggle('is-flipped');
+                front.setAttribute('aria-hidden', String(flipped));
+                back.setAttribute('aria-hidden', String(!flipped));
+                front.querySelector('[data-u-flip]').tabIndex = flipped ? -1 : 0;
+                back.querySelector('[data-u-flip]').tabIndex = flipped ? 0 : -1;
+                (flipped ? back : front).querySelector('[data-u-flip]').focus({ preventScroll: true });
+            });
         });
     });
 
-    document.addEventListener('u:period-change', (e) => {
-        const { key, label } = e.detail;
-        const periods = data.periods || {};
+    const apply = ({ key, label }, animate) => {
+        const values = periods[key] || {};
+        const all = types.reduce((s, t) => s + ((values[t] || {}).net || 0), 0);
+        const prev = previousPeriod(key);
+
         cards.forEach((card) => {
-            const values = (periods[key] && periods[key][card.dataset.type]) || { net: 0, brut: 0 };
-            const amount = card.querySelector('[data-u-total-amount]');
-            const net = card.querySelector('[data-u-total-net] [data-u-money]');
-            const brut = card.querySelector('[data-u-total-brut] [data-u-money]');
-
-            amount.classList.add('is-morphing');
-            setTimeout(() => {
-                if (net) { net.dataset.uCounted = '1'; net.textContent = formatMoney(values.net); }
-                if (brut) brut.textContent = formatMoney(values.brut);
-                card.querySelector('[data-u-total-label]').textContent = `TOTAL NET · ${label}`;
-                card.querySelector('[data-u-total-brut-label]').textContent = `TOTAL BRUT · ${label}`;
-                amount.classList.remove('is-morphing');
-            }, 170);
+            const t = card.dataset.type;
+            const { net = 0, brut = 0 } = values[t] || {};
+            if (animate) {
+                setOdometer(card.querySelector('[data-u-total-net]'), net);
+                setOdometer(card.querySelector('[data-u-total-brut]'), brut);
+            }
+            card.querySelectorAll('[data-u-total-period]').forEach((el) => { el.textContent = label; });
+            card.querySelector('[data-u-total-share]').textContent = `${pctFmt.format(all > 0 ? (net / all) * 100 : 0)} %`;
+            card.querySelector('[data-u-total-net-plain] [data-u-money]').textContent = formatMoney(net);
+            card.querySelector('[data-u-total-gap] [data-u-money]').textContent = formatMoney(brut - net);
+            const ratio = brut > 0 ? net / brut : 0;
+            card.querySelector('[data-u-total-ratio]').textContent = `${pctFmt.format(ratio * 100)} %`;
+            card.querySelector('[data-u-total-ratio-bar]').style.setProperty('--p', ratio.toFixed(4));
+            renderTrend(card.querySelector('[data-u-total-trend]'), net, prev ? periodValue(periods, prev.key, types, t) : null, prev?.label);
         });
-    });
+    };
+
+    if (data.initialPeriod) apply(data.initialPeriod, false);
+    document.addEventListener('u:period-change', (e) => apply(e.detail, true));
 }

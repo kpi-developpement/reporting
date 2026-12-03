@@ -12,7 +12,7 @@ final class QualityCalculator
     public function forBatch(string $type, ?ExportBatch $batch): array
     {
         if (! $batch) {
-            return ['type' => $type, 'available' => false];
+            return ['type' => $type, 'label' => ExportTypes::label($type), 'icon' => ExportTypes::icon($type), 'available' => false];
         }
 
         $total = (float) $batch->total;
@@ -28,6 +28,8 @@ final class QualityCalculator
 
         return [
             'type' => $type,
+            'label' => ExportTypes::label($type),
+            'icon' => ExportTypes::icon($type),
             'available' => true,
             'total' => $total,
             'materiel' => $materiel,

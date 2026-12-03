@@ -2,7 +2,7 @@
 # Module `resources/utilisateur`
 **Path:** `resources/views/utilisateur/*`
 **Content:** 3 page · 3 files
-**Uses:** `resources-animation` (5), `resources-microinteraction` (4), `resources-card` (2), `resources-chart` (2), `resources-input` (2), `resources-feedback` (1), `resources-navigation` (1)
+**Uses:** `resources-animation` (6), `resources-microinteraction` (4), `resources-chart` (3), `resources-navigation` (3), `resources-card` (2), `resources-input` (2), `resources-feedback` (1)
 
 ## Files
 - `resources/views/utilisateur/README.md` · page
@@ -61,6 +61,7 @@ utilisateur/
 @import './ui/animation/scroll-progress.css';
 @import './ui/animation/page-transition.css';
 @import './ui/animation/orb.css';
+@import './ui/animation/odometer.css';
 
 @import './ui/microinteraction/ripple.css';
 @import './ui/microinteraction/spotlight.css';
@@ -70,13 +71,18 @@ utilisateur/
 @import './ui/microinteraction/border-glow.css';
 @import './ui/microinteraction/shine.css';
 @import './ui/microinteraction/cursor.css';
+@import './ui/microinteraction/glare.css';
 
 @import './ui/text/page-title.css';
 @import './ui/text/section-title.css';
 @import './ui/text/kicker.css';
 @import './ui/text/badge.css';
 @import './ui/text/money.css';
+@import './ui/text/trend.css';
 
+@import './components/navigation/brand.css';
+@import './components/navigation/clock.css';
+@import './components/navigation/user-menu.css';
 @import './components/navigation/topbar.css';
 @import './components/feedback/alert.css';
 @import './components/card/card.css';
@@ -86,6 +92,7 @@ utilisateur/
 @import './components/card/quality-card.css';
 @import './components/card/summary-band.css';
 @import './components/chart/sparkline.css';
+@import './components/chart/donut.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
 @import './components/input/select.css';
@@ -104,6 +111,10 @@ import { initScrollProgress } from './ui/animation/scroll-progress.js';
 import { initMagnetic } from './ui/microinteraction/magnetic.js';
 import { initCursor } from './ui/microinteraction/cursor.js';
 import { initTopbar } from './components/navigation/topbar.js';
+import { initClock } from './components/navigation/clock.js';
+import { initUserMenu } from './components/navigation/user-menu.js';
+import { initOdometers } from './ui/animation/odometer.js';
+import { initDonuts } from './components/chart/donut.js';
 import { initSummaryBand } from './components/card/summary-band.js';
 import { initReveal } from './ui/animation/reveal.js';
 import { initCountUp } from './ui/animation/count-up.js';

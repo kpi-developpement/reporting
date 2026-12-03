@@ -12,7 +12,7 @@
 .u-card--dark {
     color: var(--u-dark-ink);
     background:
-        radial-gradient(120% 80% at 15% 0%, rgba(37, 99, 235, 0.22), transparent 55%),
+        radial-gradient(120% 80% at 15% 0%, rgb(var(--u-brand-rgb) / 0.22), transparent 55%),
         linear-gradient(165deg, var(--u-dark-1) 0%, var(--u-dark-2) 55%, var(--u-dark-3) 100%);
     border-color: rgba(96, 165, 250, 0.16);
     box-shadow: var(--u-shadow-dark);
@@ -21,12 +21,14 @@
         box-shadow 0.38s var(--u-ease-spring),
         border-color 0.3s ease;
 }
+/* Liseré lumineux qui défile : bande 2× plus large translatée (transform → pas de repeint). */
 .u-card--dark::before {
     content: "";
-    position: absolute; top: 0; left: 0; right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, transparent 5%, var(--u-accent) 50%, var(--u-blue-400) 80%, transparent 95%);
-    background-size: 200% 100%;
+    position: absolute; top: 0; left: 0;
+    width: 200%; height: 3px;
+    background: linear-gradient(90deg,
+        transparent 2.5%, var(--u-accent) 25%, var(--u-blue-400) 40%, transparent 47.5%,
+        transparent 52.5%, var(--u-accent) 75%, var(--u-blue-400) 90%, transparent 97.5%);
     animation: u-line-flow 5s linear infinite;
     z-index: 1;
 }
@@ -36,9 +38,9 @@
 }
 .u-card--dark > * { position: relative; z-index: 1; }
 
-[data-type="RACC"]   { --u-accent: var(--u-racc);   --u-glow: rgba(59, 130, 246, 0.22); }
-[data-type="SAV"]    { --u-accent: var(--u-sav);    --u-glow: rgba(245, 158, 11, 0.18); }
-[data-type="PRESTA"] { --u-accent: var(--u-presta); --u-glow: rgba(20, 184, 166, 0.2); }
-[data-type="CHART"]  { --u-accent: var(--u-chart);  --u-glow: rgba(56, 189, 248, 0.12); }
+[data-type="RACC"]   { --u-accent: var(--u-racc);   --u-accent-2: var(--u-racc-2);   --u-grad: var(--u-grad-racc);   --u-glow: rgb(99 102 241 / 0.28); }
+[data-type="SAV"]    { --u-accent: var(--u-sav);    --u-accent-2: var(--u-sav-2);    --u-grad: var(--u-grad-sav);    --u-glow: rgb(249 115 22 / 0.26); }
+[data-type="PRESTA"] { --u-accent: var(--u-presta); --u-accent-2: var(--u-presta-2); --u-grad: var(--u-grad-presta); --u-glow: rgb(16 185 129 / 0.26); }
+[data-type="CHART"]  { --u-accent: var(--u-chart);  --u-glow: rgb(34 211 238 / 0.14); }
 
-@keyframes u-line-flow { to { background-position: 200% 0; } }
+@keyframes u-line-flow { from { transform: translate3d(-50%, 0, 0); } to { transform: translate3d(0, 0, 0); } }

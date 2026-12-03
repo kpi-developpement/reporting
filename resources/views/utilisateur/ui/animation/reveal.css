@@ -8,6 +8,7 @@
     transition-delay: var(--d, 0ms);
 }
 .u-reveal.is-visible { opacity: 1; transform: none; }
+.u-reveal.is-settled { transition-delay: 0ms; }
 
 /* Apparition immédiate au chargement (sans scroll). Usage : class="u-rise" */
 .u-rise {

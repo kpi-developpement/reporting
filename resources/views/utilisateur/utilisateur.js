@@ -6,6 +6,10 @@ import { initScrollProgress } from './ui/animation/scroll-progress.js';
 import { initMagnetic } from './ui/microinteraction/magnetic.js';
 import { initCursor } from './ui/microinteraction/cursor.js';
 import { initTopbar } from './components/navigation/topbar.js';
+import { initClock } from './components/navigation/clock.js';
+import { initUserMenu } from './components/navigation/user-menu.js';
+import { initOdometers } from './ui/animation/odometer.js';
+import { initDonuts } from './components/chart/donut.js';
 import { initSummaryBand } from './components/card/summary-band.js';
 import { initReveal } from './ui/animation/reveal.js';
 import { initCountUp } from './ui/animation/count-up.js';
@@ -34,6 +38,8 @@ function boot() {
     initCursor();
     initMagnetic();
     initTopbar();
+    initClock();
+    initUserMenu();
     initRipple();
     initSpotlight();
     initAlerts();
@@ -41,6 +47,8 @@ function boot() {
     // Composants (abonnés aux événements avant le reveal)
     initSegmented();
     initPeriodPicker();
+    initOdometers();
+    initDonuts();
     initTotalCards(document, data);
     initSummaryBand(document, data);
     initSparklines(document, data);

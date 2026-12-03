@@ -5,7 +5,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f2a66">
+    <meta name="theme-color" content="#1e1b4b">
+    <script>document.documentElement.classList.add('js')</script>
     <title>@yield('title', 'Accueil') · Reporting</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

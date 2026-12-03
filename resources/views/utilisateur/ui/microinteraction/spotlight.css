@@ -5,7 +5,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), var(--u-glow, rgba(59, 130, 246, 0.2)), transparent 62%);
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), var(--u-glow, rgb(var(--u-brand-2-rgb) / 0.2)), transparent 62%);
     opacity: 0;
     transition: opacity 0.35s ease;
     pointer-events: none;

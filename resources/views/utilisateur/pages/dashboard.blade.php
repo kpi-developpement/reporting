@@ -30,13 +30,14 @@
     @if (session('error'))<x-u::feedback.alert type="error" :message="session('error')" />@endif
     @if ($errors->any())<x-u::feedback.alert type="error" :message="$errors->first()" />@endif
 
-    <x-ui::text.section-title index="1" icon="fa-coins" title="Totaux de la période" hint="Cliquez sur une carte pour voir le brut" class="u-rise" style="--d: 300ms" />
+    <x-ui::text.section-title index="1" icon="fa-coins" title="Totaux de la période" hint="« Voir le brut » retourne la carte" class="u-rise" style="--d: 300ms" />
 
     <x-u::card.summary-band :totals="$totals" />
 
+    @php $grandNet = array_sum(array_column($totals, 'net')); @endphp
     <section class="u-grid-3" aria-label="Totaux par type d'export">
         @foreach ($totals as $total)
-            <x-u::card.total-card :total="$total" :delay="$loop->index * 90" />
+            <x-u::card.total-card :total="$total" :share="$grandNet > 0 ? $total['net'] / $grandNet * 100 : 0" :delay="$loop->index * 90" />
         @endforeach
     </section>
 

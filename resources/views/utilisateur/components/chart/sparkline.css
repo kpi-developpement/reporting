@@ -15,7 +15,7 @@
 .u-sparkline.is-drawn .u-sparkline__line { stroke-dashoffset: 0; }
 .u-sparkline__area { opacity: 0; transition: opacity 0.8s ease 0.3s; }
 .u-sparkline.is-drawn .u-sparkline__area { opacity: 1; }
-.u-sparkline__dot { fill: #070e24; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; transition: cx 0.3s var(--u-ease-out), cy 0.3s var(--u-ease-out); }
+.u-sparkline__dot { fill: var(--u-dark-2); stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; transition: cx 0.3s var(--u-ease-out), cy 0.3s var(--u-ease-out); }
 .u-sparkline__axis {
     display: flex; justify-content: space-between;
     margin-top: 4px;

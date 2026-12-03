@@ -1,35 +1,42 @@
 // Curseur : point immédiat + anneau qui suit avec retard ; grossit sur les éléments interactifs,
-// passe en clair sur les cartes sombres. Désactivé au tactile et en reduced-motion.
+// passe en clair sur les surfaces sombres / colorées. Boucle rAF arrêtée au repos.
 import { prefersReducedMotion } from '../animation/motion.js';
 
-const INTERACTIVE = 'a, button, select, input, label, [role="button"], [data-u-legend]';
+const INTERACTIVE = 'a, button, select, input, label, [role="button"], [data-u-legend], [data-u-flip]';
+const DARK = '.u-card--dark, .u-total-card, [data-u-dark]';
 
 export function initCursor(root = document) {
     const cursor = root.querySelector('[data-u-cursor]');
-    if (!cursor || prefersReducedMotion() || !window.matchMedia('(pointer: fine)').matches) return;
+    if (!cursor || prefersReducedMotion() || !matchMedia('(pointer: fine)').matches) return;
 
+    const dot = cursor.querySelector('.u-cursor__dot');
+    const ring = cursor.querySelector('.u-cursor__ring');
     const target = { x: -100, y: -100 };
-    const ring = { x: -100, y: -100 };
-
-    window.addEventListener('pointermove', (e) => {
-        target.x = e.clientX;
-        target.y = e.clientY;
-        cursor.style.setProperty('--x', `${e.clientX}px`);
-        cursor.style.setProperty('--y', `${e.clientY}px`);
-        cursor.classList.add('is-on');
-        cursor.classList.toggle('is-hover', !!e.target.closest(INTERACTIVE));
-        cursor.classList.toggle('is-dark', !!e.target.closest('.u-card--dark'));
-    }, { passive: true });
-    document.addEventListener('pointerleave', () => cursor.classList.remove('is-on'));
-    window.addEventListener('pointerdown', () => cursor.classList.add('is-down'));
-    window.addEventListener('pointerup', () => cursor.classList.remove('is-down'));
+    const pos = { x: -100, y: -100 };
+    let running = false;
+    let lastTarget = null;
 
     const loop = () => {
-        ring.x += (target.x - ring.x) * 0.18;
-        ring.y += (target.y - ring.y) * 0.18;
-        cursor.style.setProperty('--rx', `${ring.x}px`);
-        cursor.style.setProperty('--ry', `${ring.y}px`);
-        requestAnimationFrame(loop);
+        pos.x += (target.x - pos.x) * 0.22;
+        pos.y += (target.y - pos.y) * 0.22;
+        ring.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+        if (Math.abs(target.x - pos.x) > 0.2 || Math.abs(target.y - pos.y) > 0.2) requestAnimationFrame(loop);
+        else running = false;
     };
-    loop();
+
+    addEventListener('pointermove', (e) => {
+        target.x = e.clientX;
+        target.y = e.clientY;
+        dot.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+        if (e.target !== lastTarget) {
+            lastTarget = e.target;
+            cursor.classList.toggle('is-hover', !!e.target.closest?.(INTERACTIVE));
+            cursor.classList.toggle('is-dark', !!e.target.closest?.(DARK));
+        }
+        cursor.classList.add('is-on');
+        if (!running) { running = true; requestAnimationFrame(loop); }
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => cursor.classList.remove('is-on'));
+    addEventListener('pointerdown', () => cursor.classList.add('is-down'));
+    addEventListener('pointerup', () => cursor.classList.remove('is-down'));
 }

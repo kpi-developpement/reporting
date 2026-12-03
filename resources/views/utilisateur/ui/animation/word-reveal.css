@@ -9,10 +9,11 @@
     opacity: 0;
     transform: translateY(16px);
     filter: blur(6px);
+    /* Le reflet passe une fois (pas en boucle : il repeindrait le texte à chaque frame). */
     animation:
         u-word-in 0.72s var(--u-ease-spring) forwards,
-        u-word-sheen 8s linear infinite;
+        u-word-sheen 2.6s var(--u-ease-std) forwards;
     animation-delay: calc(var(--w, 0) * 70ms), 0.8s;
 }
 @keyframes u-word-in { to { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes u-word-sheen { to { background-position: 240% center; } }
+@keyframes u-word-sheen { from { background-position: 0% center; } to { background-position: 100% center; } }

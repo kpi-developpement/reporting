@@ -41,6 +41,8 @@ final class DashboardService
             $initial = $periods['data'][$initialKey][$type] ?? ['net' => 0, 'brut' => 0];
             $totals[] = [
                 'type' => $type,
+                'label' => ExportTypes::label($type),
+                'icon' => ExportTypes::icon($type),
                 'net' => (float) $initial['net'],
                 'brut' => (float) $initial['brut'],
                 'periodLabel' => $initialLabel,
@@ -66,6 +68,7 @@ final class DashboardService
                 'periods' => $periods['data'],
                 'chart' => $chart,
                 'defaultYear' => $years[0],
+                'initialPeriod' => ['key' => $initialKey, 'label' => $initialLabel],
             ],
         ];
     }

@@ -1,12 +1,16 @@
-// Pastille de navigation qui glisse vers le lien survolé, puis revient sur l'onglet actif.
+// Barre de navigation : pastille glissante (suit le survol, revient sur l'onglet actif)
+// et état « scrollé » (ombre renforcée).
 export function initTopbar(root = document) {
+    const bar = root.querySelector('[data-u-topbar]');
     const nav = root.querySelector('[data-u-nav]');
-    if (!nav) return;
+    if (!bar || !nav) return;
+
     const indicator = nav.querySelector('[data-u-nav-indicator]');
     const links = [...nav.querySelectorAll('.u-topbar__link')];
     const active = links.find((l) => l.classList.contains('is-active'));
 
     const moveTo = (link) => {
+        links.forEach((l) => l.classList.toggle('is-under', l === link));
         if (!link) { indicator.style.setProperty('--o', 0); return; }
         indicator.style.setProperty('--x', `${link.offsetLeft}px`);
         indicator.style.setProperty('--w', `${link.offsetWidth}px`);
@@ -18,8 +22,15 @@ export function initTopbar(root = document) {
         l.addEventListener('focus', () => moveTo(l));
     });
     nav.addEventListener('pointerleave', () => moveTo(active));
-    window.addEventListener('resize', () => moveTo(active));
-    // Après chargement des polices, les largeurs changent.
+    addEventListener('resize', () => moveTo(active));
     (document.fonts?.ready || Promise.resolve()).then(() => moveTo(active));
     moveTo(active);
+
+    let ticking = false;
+    const onScroll = () => {
+        bar.classList.toggle('is-scrolled', scrollY > 8);
+        ticking = false;
+    };
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    onScroll();
 }

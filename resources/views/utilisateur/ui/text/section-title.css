@@ -31,7 +31,7 @@
     background: linear-gradient(135deg, var(--u-navy), var(--u-blue));
     color: #fff;
     font-size: 12px;
-    box-shadow: 0 6px 14px -6px rgba(29, 78, 216, 0.6);
+    box-shadow: 0 6px 14px -6px rgb(var(--u-brand-rgb) / 0.6);
     transition: transform 0.5s var(--u-ease-spring);
 }
 .u-section-title:hover .u-section-title__text i { transform: rotate(-12deg) scale(1.12); }

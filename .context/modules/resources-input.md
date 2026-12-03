@@ -51,14 +51,14 @@
     height: 38px; padding: 0 14px;
     border: 0;
     border-radius: var(--u-radius-md);
-    background: linear-gradient(135deg, #12368a, var(--u-blue));
+    background: linear-gradient(135deg, var(--u-navy), var(--u-blue));
     color: #fff;
     font: 800 12.5px var(--u-font-sans);
     cursor: pointer;
-    box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.45);
+    box-shadow: 0 6px 16px -4px rgb(var(--u-brand-rgb) / 0.45);
     transition: box-shadow var(--u-dur-base) ease, transform var(--u-dur-fast) ease;
 }
-.u-period__toggle:hover { box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.55); }
+.u-period__toggle:hover { box-shadow: 0 10px 22px -6px rgb(var(--u-brand-rgb) / 0.55); }
 .u-period__chevron { font-size: 10px; transition: transform var(--u-dur-base) var(--u-ease-out); }
 .u-period__toggle[aria-expanded="true"] .u-period__chevron { transform: rotate(180deg); }
 
@@ -94,7 +94,7 @@
 .u-period__option.is-year { grid-column: 1 / -1; }
 .u-period__option:hover { border-color: var(--u-blue); color: var(--u-blue); background: var(--u-blue-50); }
 .u-period__option:active { transform: scale(0.96); }
-.u-period__option.is-active { background: linear-gradient(135deg, #12368a, var(--u-blue)); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25); }
+.u-period__option.is-active { background: linear-gradient(135deg, var(--u-navy), var(--u-blue)); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgb(var(--u-brand-rgb) / 0.25); }
 ```
 
 ### resources/views/utilisateur/components/input/period-picker.js · signatures only
@@ -140,9 +140,9 @@ export function initPeriodPicker(root = document) { … }
 .u-segmented__swatch { width: 8px; height: 8px; border-radius: 50%; }
 
 .u-segmented--dark { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(148, 163, 184, 0.2); }
-.u-segmented--dark .u-segmented__item { color: #9fb4dc; }
+.u-segmented--dark .u-segmented__item { color: var(--u-dark-ink-soft); }
 .u-segmented--dark .u-segmented__item:hover { color: #fff; }
-.u-segmented--dark .u-segmented__item.is-active { color: #fff; background: linear-gradient(135deg, var(--u-blue), #2563eb); box-shadow: 0 6px 16px rgba(37, 99, 235, 0.42); }
+.u-segmented--dark .u-segmented__item.is-active { color: #fff; background: linear-gradient(135deg, var(--u-blue), #2563eb); box-shadow: 0 6px 16px rgb(var(--u-brand-rgb) / 0.42); }
 
 .u-segmented--light { background: var(--u-surface-muted); border: 1px solid var(--u-line); }
 .u-segmented--light .u-segmented__item { color: var(--u-ink-500); }
@@ -190,7 +190,7 @@ export function setSegmentedValue(group, value) { … }
 
 .u-select--dark .u-select__field { border: 1px solid rgba(148, 163, 184, 0.24); background: rgba(255, 255, 255, 0.06); color: #e2ecff; }
 .u-select--dark .u-select__field option { color: var(--u-ink-900); }
-.u-select--dark .u-select__chevron { color: #9fb4dc; }
+.u-select--dark .u-select__chevron { color: var(--u-dark-ink-soft); }
 .u-select--light .u-select__field { border: 1px solid var(--u-line); background: var(--u-surface); color: var(--u-ink-900); }
 .u-select--light .u-select__chevron { color: var(--u-ink-500); }
 ```

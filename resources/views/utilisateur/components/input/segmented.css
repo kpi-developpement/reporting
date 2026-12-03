@@ -12,9 +12,9 @@
 .u-segmented__swatch { width: 8px; height: 8px; border-radius: 50%; }
 
 .u-segmented--dark { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(148, 163, 184, 0.2); }
-.u-segmented--dark .u-segmented__item { color: #9fb4dc; }
+.u-segmented--dark .u-segmented__item { color: var(--u-dark-ink-soft); }
 .u-segmented--dark .u-segmented__item:hover { color: #fff; }
-.u-segmented--dark .u-segmented__item.is-active { color: #fff; background: linear-gradient(135deg, var(--u-blue), #2563eb); box-shadow: 0 6px 16px rgba(37, 99, 235, 0.42); }
+.u-segmented--dark .u-segmented__item.is-active { color: #fff; background: linear-gradient(135deg, var(--u-blue), #2563eb); box-shadow: 0 6px 16px rgb(var(--u-brand-rgb) / 0.42); }
 
 .u-segmented--light { background: var(--u-surface-muted); border: 1px solid var(--u-line); }
 .u-segmented--light .u-segmented__item { color: var(--u-ink-500); }

@@ -21,4 +21,7 @@ export function initReveal(root = document) {
 function show(el) {
     el.classList.add('is-visible');
     el.dispatchEvent(new CustomEvent('u:revealed', { bubbles: false }));
+    // Une fois l'apparition finie, on retire le délai (--d) : les survols / inclinaisons répondent tout de suite.
+    const delay = parseFloat(el.style.getPropertyValue('--d')) || 0;
+    setTimeout(() => el.classList.add('is-settled'), delay + 700);
 }

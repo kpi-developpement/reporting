@@ -2,72 +2,86 @@
 # Module `resources/card`
 **Path:** `resources/views/utilisateur/components/card/*`
 **Content:** 13 page · 13 files
-**Uses:** `resources-text` (2)
+**Uses:** `resources-text` (4), `resources-animation` (2), `resources-chart` (1)
 **Used by:** `resources-utilisateur` (2)
 
 ## Files
 - `resources/views/utilisateur/components/card/card.css` · page
 - `resources/views/utilisateur/components/card/quality-card.blade.php` · page
-- `resources/views/utilisateur/components/card/quality-card.css` · page
+- `resources/views/utilisateur/components/card/quality-card.css` · page · ~1.9k tok
 - `resources/views/utilisateur/components/card/societe-card.blade.php` · page
 - `resources/views/utilisateur/components/card/societe-card.css` · page · ~1.5k tok
 - `resources/views/utilisateur/components/card/stat-card.blade.php` · page
 - `resources/views/utilisateur/components/card/stat-card.css` · page
 - `resources/views/utilisateur/components/card/summary-band.blade.php` · page
-- `resources/views/utilisateur/components/card/summary-band.css` · page
+- `resources/views/utilisateur/components/card/summary-band.css` · page · ~1.7k tok
 - `resources/views/utilisateur/components/card/summary-band.js` · page
 - `resources/views/utilisateur/components/card/total-card.blade.php` · page
-- `resources/views/utilisateur/components/card/total-card.css` · page
+- `resources/views/utilisateur/components/card/total-card.css` · page · ~1.9k tok
 - `resources/views/utilisateur/components/card/total-card.js` · page
 
 ## Code (signatures only: `{ … }` / `...` = body omitted — open the real file before editing)
 
 ### resources/views/utilisateur/components/card/quality-card.blade.php
 ```php
-{{-- Carte « Contrôle qualité & Delta » d'un type (lecture seule pour l'utilisateur). --}}
+{{-- Carte « Contrôle qualité & Delta » d'un type (lecture seule pour l'utilisateur).
+     Verre clair + tuile icône colorée + jauge CQ circulaire + bloc Delta coloré selon le signe. --}}
 @props(['quality', 'delay' => 0])
 @php
     $q = $quality;
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ',');
+    $cq = $q['available'] ? max(0, min(100, (float) $q['cq'])) : 0;
 @endphp
-<article class="u-card u-card--dark u-quality-card u-reveal" data-type="{{ $q['type'] }}" data-u-spotlight data-u-border-glow style="--d: {{ $delay }}ms">
+<article class="u-quality u-reveal" data-type="{{ $q['type'] }}" data-u-spotlight data-u-border-glow style="--d: {{ $delay }}ms">
     <span class="u-border-glow" aria-hidden="true"></span>
-    <header class="u-quality-card__head">
-        <x-ui::text.badge variant="type">{{ $q['type'] }}</x-ui::text.badge>
+    <span class="u-quality__halo" aria-hidden="true"></span>
+
+    <header class="u-quality__head">
+        <span class="u-quality__icon" aria-hidden="true"><i class="fa-solid {{ $q['icon'] }}"></i></span>
+        <span class="u-quality__name">
+            <b>{{ $q['type'] }}</b>
+            <small>{{ $q['label'] }}</small>
+        </span>
         @if ($q['available'] && $q['showCq'])
-            <span class="u-quality-card__cq" title="Taux de contrôle qualité">
-                <span class="u-quality-card__cq-ring" style="--p: {{ max(0, min(100, $q['cq'])) }}" aria-hidden="true"></span>
-                CQ {{ $pct($q['cq']) }} %
+            <span class="u-quality__gauge" title="Taux de contrôle qualité : {{ $pct($q['cq']) }} %" style="--p: {{ $cq }}">
+                <svg viewBox="0 0 44 44" aria-hidden="true">
+                    <circle class="u-quality__gauge-track" cx="22" cy="22" r="18" pathLength="100" />
+                    <circle class="u-quality__gauge-value" cx="22" cy="22" r="18" pathLength="100" />
+                </svg>
+                <span class="u-quality__gauge-text"><b class="u-num">{{ $pct($q['cq']) }}</b><small>% CQ</small></span>
             </span>
         @endif
     </header>
 
     @if ($q['available'])
-        <dl class="u-quality-card__rows">
-            <div class="u-quality-card__row"><dt>Total</dt><dd><x-ui::text.money :value="$q['total']" /></dd></div>
+        <dl class="u-quality__rows">
+            <div class="u-quality__row"><dt>Total</dt><dd><x-ui::text.money :value="$q['total']" /></dd></div>
             @if ($q['showMateriel'])
-                <div class="u-quality-card__row"><dt>Matériel</dt><dd><x-ui::text.money :value="$q['materiel']" /></dd></div>
-                <div class="u-quality-card__row"><dt>Total − Matériel</dt><dd><x-ui::text.money :value="$q['totalMinusMateriel']" /></dd></div>
+                <div class="u-quality__row"><dt>Matériel</dt><dd><x-ui::text.money :value="$q['materiel']" /></dd></div>
+                <div class="u-quality__row"><dt>Total − Matériel</dt><dd><x-ui::text.money :value="$q['totalMinusMateriel']" /></dd></div>
             @endif
             @if ($q['showCq'])
-                <div class="u-quality-card__row"><dt>MT après CQ</dt><dd><x-ui::text.money :value="$q['mtApresCq']" /></dd></div>
+                <div class="u-quality__row"><dt>MT après CQ</dt><dd><x-ui::text.money :value="$q['mtApresCq']" /></dd></div>
             @endif
-            <div class="u-quality-card__row"><dt>MT facturé</dt><dd><x-ui::text.money :value="$q['mtFacture']" /></dd></div>
+            <div class="u-quality__row"><dt>MT facturé</dt><dd><x-ui::text.money :value="$q['mtFacture']" /></dd></div>
         </dl>
 
         @php
             $state = $q['delta'] === null ? 'empty' : ($q['delta'] < 0 ? 'negative' : 'positive');
+            $icon = ['negative' => 'fa-arrow-trend-down', 'positive' => 'fa-arrow-trend-up', 'empty' => 'fa-minus'][$state];
+            $hint = ['negative' => 'Facturé au-dessus du montant après CQ', 'positive' => 'Montant après CQ au-dessus du facturé', 'empty' => 'MT facturé non renseigné'][$state];
         @endphp
-        <div class="u-quality-card__delta is-{{ $state }}">
-            <span class="u-quality-card__delta-label">
-                <i class="fa-solid {{ $state === 'negative' ? 'fa-arrow-trend-down' : ($state === 'positive' ? 'fa-arrow-trend-up' : 'fa-minus') }}" aria-hidden="true"></i>
-                Delta
+        <div class="u-quality__delta is-{{ $state }}">
+            <span class="u-quality__delta-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span>
+            <span class="u-quality__delta-text">
+                <b>Delta</b>
+                <small>{{ $hint }}</small>
             </span>
-            <x-ui::text.money :value="$q['delta']" :animate="$q['delta'] !== null" class="u-quality-card__delta-value" />
+            <x-ui::text.money :value="$q['delta']" :animate="$q['delta'] !== null" class="u-quality__delta-value" />
         </div>
     @else
-        <div class="u-quality-card__empty">
-            <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+        <div class="u-quality__empty">
+            <span class="u-quality__empty-icon" aria-hidden="true"><i class="fa-regular fa-folder-open"></i></span>
             <p>Aucun export <b>{{ $q['type'] }}</b> importé pour le calcul.</p>
         </div>
     @endif
@@ -132,87 +146,51 @@
 </div>
 ```
 
-### resources/views/utilisateur/components/card/stat-card.css
-```css
-.u-stat-card {
-    display: flex; align-items: center; gap: 14px;
-    padding: 18px 20px;
-    border-radius: var(--u-radius-lg);
-    transition: transform 0.45s var(--u-ease-spring), box-shadow 0.45s var(--u-ease-out), border-color 0.3s ease;
-}
-.u-stat-card:hover, .u-stat-card:focus-visible {
-    transform: translateY(-6px) scale(1.02);
-    border-color: transparent;
-    box-shadow: 0 24px 44px -18px rgba(15, 42, 102, 0.55);
-}
-.u-stat-card__icon {
-    display: grid; place-items: center; flex: none;
-    width: 44px; height: 44px;
-    border-radius: var(--u-radius-md);
-    background: var(--u-blue-50);
-    border: 1px solid var(--u-blue-100);
-    color: var(--u-blue);
-    font-size: 16px;
-    transition: transform 0.55s var(--u-ease-spring), background 0.4s ease, color 0.4s ease, border-color 0.4s ease;
-}
-.u-stat-card:hover .u-stat-card__icon {
-    transform: rotate(-10deg) scale(1.12);
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.25);
-    color: #fff;
-}
-.u-stat-card__body { min-width: 0; }
-.u-stat-card__value {
-    display: block;
-    font-family: var(--u-font-display); font-size: var(--u-text-xl); font-weight: 800;
-    letter-spacing: -0.4px; line-height: 1.15;
-    transition: color 0.35s ease, transform 0.45s var(--u-ease-spring);
-}
-.u-stat-card__value.is-compact { font-size: var(--u-text-md); padding-top: 3px; }
-.u-stat-card__label { font-size: 11.5px; color: var(--u-ink-500); transition: color 0.35s ease; }
-.u-stat-card:hover .u-stat-card__value { color: #fff; transform: translateX(3px); }
-.u-stat-card:hover .u-stat-card__label { color: #bcd0f5; }
-
-.u-stat-card__deco {
-    position: absolute; right: 14px; bottom: 10px;
-    font-size: 34px;
-    color: #fff;
-    opacity: 0;
-    transform: translate(12px, 12px) rotate(-8deg);
-    transition: opacity 0.4s ease, transform 0.55s var(--u-ease-spring);
-}
-.u-stat-card:hover .u-stat-card__deco { opacity: 0.12; transform: none; }
-```
-
 ### resources/views/utilisateur/components/card/summary-band.blade.php
 ```php
-{{-- Bande résumé : total cumulé des 3 types + barre de répartition. Suit le sélecteur de période. --}}
+{{-- Bloc héros des montants : total cumulé (compteur à rouleaux), tendance, brut,
+     anneau de répartition et légende détaillée. Suit le sélecteur de période. --}}
 @props(['totals'])
 @php
     $sum = array_sum(array_column($totals, 'net'));
     $sumBrut = array_sum(array_column($totals, 'brut'));
 @endphp
-<section {{ $attributes->merge(['class' => 'u-card u-summary u-reveal']) }} data-u-summary data-u-spotlight aria-label="Résumé de la période">
-    <div class="u-summary__main">
-        <span class="u-summary__eyebrow">Total cumulé · <span data-u-summary-period>{{ $totals[0]['periodLabel'] ?? '' }}</span></span>
-        <div class="u-summary__amount"><x-ui::text.money :value="$sum" animate data-u-summary-net /></div>
-        <span class="u-summary__brut">Brut : <x-ui::text.money :value="$sumBrut" data-u-summary-brut /></span>
+<section {{ $attributes->merge(['class' => 'u-kpi u-reveal']) }} data-u-summary data-u-border-glow aria-label="Résumé de la période">
+    <span class="u-border-glow" aria-hidden="true"></span>
+    <span class="u-kpi__orb u-kpi__orb--1" aria-hidden="true"></span>
+    <span class="u-kpi__orb u-kpi__orb--2" aria-hidden="true"></span>
+
+    <div class="u-kpi__main">
+        <span class="u-kpi__eyebrow">
+            <span class="u-kpi__eyebrow-icon" aria-hidden="true"><i class="fa-solid fa-sack-dollar"></i></span>
+            Total net cumulé · <span data-u-summary-period>{{ $totals[0]['periodLabel'] ?? '' }}</span>
+        </span>
+        <div class="u-kpi__amount">
+            <x-ui::text.odometer :value="$sum" data-u-summary-net />
+        </div>
+        <div class="u-kpi__meta">
+            <x-ui::text.trend data-u-summary-trend />
+            <span class="u-kpi__brut">Brut <b><x-ui::text.money :value="$sumBrut" data-u-summary-brut /></b></span>
+            <span class="u-kpi__brut">Écart <b><x-ui::text.money :value="$sumBrut - $sum" data-u-summary-gap /></b></span>
+        </div>
     </div>
 
-    <div class="u-summary__split">
-        <div class="u-summary__bar" role="img" aria-label="Répartition par type">
+    <div class="u-kpi__split">
+        <x-u::chart.donut :items="array_map(fn ($t) => ['type' => $t['type'], 'value' => $t['net']], $totals)" />
+        <ul class="u-kpi__legend">
             @foreach ($totals as $t)
                 @php $pct = $sum > 0 ? $t['net'] / $sum * 100 : 0; @endphp
-                <span class="u-summary__seg" data-type="{{ $t['type'] }}" data-u-summary-seg="{{ $t['type'] }}" style="--pct: {{ round($pct, 2) }}%"></span>
-            @endforeach
-        </div>
-        <ul class="u-summary__legend">
-            @foreach ($totals as $t)
-                @php $pct = $sum > 0 ? $t['net'] / $sum * 100 : 0; @endphp
-                <li data-type="{{ $t['type'] }}">
-                    <span class="u-summary__dot" aria-hidden="true"></span>
-                    <span class="u-summary__type">{{ $t['type'] }}</span>
-                    <b class="u-num" data-u-summary-pct="{{ $t['type'] }}">{{ number_format($pct, 1, ',', ' ') }} %</b>
+                <li class="u-kpi__row" data-type="{{ $t['type'] }}" data-u-summary-row="{{ $t['type'] }}">
+                    <span class="u-kpi__row-icon" aria-hidden="true"><i class="fa-solid {{ $t['icon'] }}"></i></span>
+                    <span class="u-kpi__row-name">
+                        <b>{{ $t['type'] }}</b>
+                        <small>{{ $t['label'] }}</small>
+                    </span>
+                    <span class="u-kpi__row-values">
+                        <b class="u-num" data-u-summary-amount="{{ $t['type'] }}"><x-ui::text.money :value="$t['net']" /></b>
+                        <small class="u-num" data-u-summary-pct="{{ $t['type'] }}">{{ number_format($pct, 1, ',', ' ') }} %</small>
+                    </span>
+                    <span class="u-kpi__row-bar" aria-hidden="true"><span style="--p: {{ round($pct / 100, 4) }}" data-u-summary-bar="{{ $t['type'] }}"></span></span>
                 </li>
             @endforeach
         </ul>
@@ -220,202 +198,98 @@
 </section>
 ```
 
-### resources/views/utilisateur/components/card/summary-band.css
-```css
-.u-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    align-items: center;
-    gap: var(--u-space-8);
-    padding: 24px 28px;
-    margin-bottom: var(--u-space-5);
-    background: rgba(255, 255, 255, 0.78);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
-    --u-glow: rgba(59, 130, 246, 0.12);
-    transition: transform 0.45s var(--u-ease-spring), box-shadow 0.45s ease;
-}
-.u-summary:hover { transform: translateY(-3px); box-shadow: var(--u-shadow-lg); }
-.u-summary > * { position: relative; z-index: 1; }
-
-.u-summary__eyebrow { font-family: var(--u-font-mono); font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--u-ink-400); }
-.u-summary__amount {
-    margin: 4px 0 2px;
-    font-family: var(--u-font-display); font-weight: 800;
-    font-size: clamp(30px, 3.6vw, 44px); letter-spacing: -1.4px; line-height: 1.05;
-    background: linear-gradient(110deg, var(--u-ink-900), var(--u-blue) 60%, #0284c7);
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    transition: opacity 0.2s ease, filter 0.2s ease;
-}
-.u-summary__amount.is-morphing { opacity: 0; filter: blur(4px); }
-.u-summary__brut { font-size: 12.5px; color: var(--u-ink-500); }
-.u-summary__brut .u-money { font-weight: 700; color: var(--u-ink-700); }
-
-.u-summary__bar {
-    display: flex; gap: 4px;
-    height: 14px;
-    padding: 3px;
-    border-radius: var(--u-radius-pill);
-    background: var(--u-surface-muted);
-    border: 1px solid var(--u-line);
-    overflow: hidden;
-}
-.u-summary__seg {
-    flex: 0 0 auto;
-    width: 0;
-    min-width: 0;
-    border-radius: var(--u-radius-pill);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--u-accent) 70%, #fff), var(--u-accent));
-    box-shadow: 0 0 10px color-mix(in srgb, var(--u-accent) 50%, transparent);
-    transition: width 1.1s var(--u-ease-out), filter 0.3s ease, transform 0.3s var(--u-ease-spring);
-}
-.u-summary.is-visible .u-summary__seg { width: calc(var(--pct) - 3px); }
-.u-summary__seg:nth-child(2) { transition-delay: 0.08s; }
-.u-summary__seg:nth-child(3) { transition-delay: 0.16s; }
-.u-summary__bar:hover .u-summary__seg { filter: saturate(0.4) opacity(0.5); }
-.u-summary__bar .u-summary__seg:hover { filter: none; transform: scaleY(1.25); }
-
-.u-summary__legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; }
-.u-summary__legend li { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--u-ink-500); transition: transform 0.35s var(--u-ease-spring); }
-.u-summary__legend li:hover { transform: translateY(-2px); }
-.u-summary__dot { width: 9px; height: 9px; border-radius: 3px; background: var(--u-accent); box-shadow: 0 0 8px var(--u-accent); }
-.u-summary__type { font-weight: 700; color: var(--u-ink-700); }
-.u-summary__legend b { font-family: var(--u-font-mono); font-size: 12px; color: var(--u-ink-900); }
-
-@media (max-width: 760px) { .u-summary { grid-template-columns: 1fr; gap: var(--u-space-4); padding: 20px; } }
-```
-
 ### resources/views/utilisateur/components/card/summary-band.js · signatures only
 ```js
 import { formatMoney } from '../../ui/text/format.js';
+import { setOdometer } from '../../ui/animation/odometer.js';
+import { previousPeriod, periodValue, renderTrend } from '../../ui/text/trend.js';
+import { updateDonut } from '../chart/donut.js';
+
+const pctFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function initSummaryBand(root = document, data = {}) { … }
 ```
 
 ### resources/views/utilisateur/components/card/total-card.blade.php
 ```php
-{{-- Carte KPI d'un type (total net, total brut au clic, mini-courbe des 12 mois).
-     Réagit à l'événement u:period-change émis par <x-u::input.period-picker>. --}}
-@props(['total', 'delay' => 0])
-<article class="u-card u-card--dark u-total-card u-reveal"
-         data-type="{{ $total['type'] }}"
-         data-u-total-card
-         data-u-spotlight data-u-tilt data-u-border-glow data-u-shine
-         style="--d: {{ $delay }}ms">
-    <span class="u-border-glow" aria-hidden="true"></span>
-    <span class="u-shine" aria-hidden="true"></span>
-    <header class="u-total-card__head">
-        <x-ui::text.badge variant="type">{{ $total['type'] }}</x-ui::text.badge>
-        <button type="button" class="u-total-card__toggle u-press" data-u-total-toggle data-u-ripple aria-pressed="false">
-            <i class="fa-regular fa-eye" aria-hidden="true"></i><span>Brut + Net</span>
-        </button>
-    </header>
+{{-- Carte KPI d'un type : face avant (net, part, tendance, mini-courbe) / face arrière (brut, écart, taux).
+     Couleur pleine selon le type (--u-grad), retournement 3D au clic, inclinaison + reflet au survol.
+     Réagit à `u:period-change`. --}}
+@props(['total', 'delay' => 0, 'share' => 0])
+@php
+    $ratio = $total['brut'] > 0 ? $total['net'] / $total['brut'] : 0;
+@endphp
+<article class="u-total u-reveal" data-type="{{ $total['type'] }}" data-u-total-card data-u-tilt data-u-dark style="--d: {{ $delay }}ms">
+    <div class="u-total__inner" data-u-total-inner>
 
-    <div class="u-total-card__label" data-u-total-label>TOTAL NET · {{ $total['periodLabel'] }}</div>
-    <div class="u-total-card__amount" data-u-total-amount>
-        <x-ui::text.money :value="$total['net']" animate data-u-total-net />
-    </div>
+        {{-- Face avant --}}
+        <div class="u-total__face u-total__face--front">
+            <span class="u-total__mesh" aria-hidden="true"></span>
+            <span class="u-total__pattern" aria-hidden="true"></span>
+            <span class="u-glare" aria-hidden="true"></span>
 
-    <div class="u-total-card__brut" data-u-total-brut-panel aria-hidden="true">
-        <div class="u-total-card__brut-label" data-u-total-brut-label>TOTAL BRUT · {{ $total['periodLabel'] }}</div>
-        <div class="u-total-card__brut-amount">
-            <x-ui::text.money :value="$total['brut']" data-u-total-brut />
+            <header class="u-total__head">
+                <span class="u-total__icon" aria-hidden="true"><i class="fa-solid {{ $total['icon'] }}"></i></span>
+                <span class="u-total__name">
+                    <b>{{ $total['type'] }}</b>
+                    <small>{{ $total['label'] }}</small>
+                </span>
+                <span class="u-total__share u-num" data-u-total-share title="Part du total">{{ number_format($share, 1, ',', ' ') }} %</span>
+            </header>
+
+            <div class="u-total__label">Total net · <span data-u-total-period>{{ $total['periodLabel'] }}</span></div>
+            <div class="u-total__amount">
+                <x-ui::text.odometer :value="$total['net']" data-u-total-net />
+            </div>
+            <x-ui::text.trend class="u-trend--on-color" data-u-total-trend />
+
+            <x-u::chart.sparkline :type="$total['type']" class="u-total__spark" />
+
+            <button type="button" class="u-total__flip" data-u-flip aria-pressed="false" aria-label="Afficher le détail brut de {{ $total['type'] }}">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Voir le brut
+            </button>
+        </div>
+
+        {{-- Face arrière --}}
+        <div class="u-total__face u-total__face--back" aria-hidden="true">
+            <span class="u-total__mesh" aria-hidden="true"></span>
+            <header class="u-total__head">
+                <span class="u-total__icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>
+                <span class="u-total__name"><b>{{ $total['type'] }}</b><small>Détail brut / net</small></span>
+            </header>
+
+            <div class="u-total__label">Total brut · <span data-u-total-period>{{ $total['periodLabel'] }}</span></div>
+            <div class="u-total__amount u-total__amount--sm">
+                <x-ui::text.odometer :value="$total['brut']" data-u-total-brut />
+            </div>
+
+            <dl class="u-total__details">
+                <div><dt>Total net</dt><dd><x-ui::text.money :value="$total['net']" data-u-total-net-plain /></dd></div>
+                <div><dt>Écart brut − net</dt><dd><x-ui::text.money :value="$total['brut'] - $total['net']" data-u-total-gap /></dd></div>
+                <div class="u-total__ratio">
+                    <dt>Taux net / brut</dt>
+                    <dd><b class="u-num" data-u-total-ratio>{{ number_format($ratio * 100, 1, ',', ' ') }} %</b></dd>
+                    <span class="u-total__ratio-bar" aria-hidden="true"><span data-u-total-ratio-bar style="--p: {{ round($ratio, 4) }}"></span></span>
+                </div>
+            </dl>
+
+            <button type="button" class="u-total__flip" data-u-flip aria-pressed="true" aria-label="Revenir au total net de {{ $total['type'] }}" tabindex="-1">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Retour au net
+            </button>
         </div>
     </div>
-
-    <x-u::chart.sparkline :type="$total['type']" class="u-total-card__spark" />
 </article>
-```
-
-### resources/views/utilisateur/components/card/total-card.css
-```css
-.u-total-card {
-    display: flex; flex-direction: column;
-    min-height: 228px;
-    padding: 22px 24px 18px;
-    border-radius: var(--u-radius-xl);
-    will-change: transform;
-}
-.u-total-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--u-space-2); }
-
-.u-total-card__label {
-    margin-top: 18px;
-    font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.65px; text-transform: uppercase;
-    color: #8ba3d0;
-}
-.u-total-card__amount {
-    margin: 6px 0 14px;
-    font-family: var(--u-font-display);
-    font-size: clamp(26px, 2.5vw, 34px);
-    font-weight: 800;
-    letter-spacing: -0.9px;
-    line-height: 1.1;
-    color: #fff;
-    transition: opacity 0.2s ease, transform 0.3s var(--u-ease-spring), filter 0.2s ease;
-}
-.u-total-card__amount .u-money__currency { color: #93c5fd; opacity: 1; }
-.u-total-card__amount.is-morphing { opacity: 0; transform: translateY(-6px); filter: blur(4px); }
-
-.u-total-card__brut {
-    max-height: 0; opacity: 0; overflow: hidden;
-    margin-bottom: 0; padding: 0 14px;
-    border-radius: var(--u-radius-md);
-    background: rgba(59, 130, 246, 0.13);
-    border: 1px solid transparent;
-    transition: max-height 0.35s var(--u-ease-spring), opacity 0.28s ease, margin-bottom 0.3s ease, padding 0.3s ease, border-color 0.3s ease;
-}
-.u-total-card.is-expanded .u-total-card__brut {
-    max-height: 96px; opacity: 1;
-    margin-bottom: 14px; padding: 10px 14px;
-    border-color: rgba(96, 165, 250, 0.38);
-}
-.u-total-card__brut-label { font-size: 10px; font-weight: 700; letter-spacing: 0.65px; text-transform: uppercase; color: #93c5fd; }
-.u-total-card__brut-amount { margin-top: 3px; font-family: var(--u-font-mono); font-size: clamp(17px, 1.7vw, 21px); font-weight: 800; color: #e0f2fe; }
-
-.u-total-card__toggle {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 6px 12px;
-    border-radius: var(--u-radius-pill);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    background: rgba(255, 255, 255, 0.06);
-    color: #cbd9f5;
-    font: 600 11.5px var(--u-font-sans);
-    cursor: pointer;
-    transition: background var(--u-dur-base) ease, border-color var(--u-dur-base) ease, color var(--u-dur-base) ease;
-}
-.u-total-card__toggle:hover { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.55); color: #fff; }
-.u-total-card__toggle[aria-pressed="true"] { background: rgba(37, 99, 235, 0.3); border-color: rgba(96, 165, 250, 0.7); color: #fff; }
-
-.u-total-card__spark { margin-top: auto; }
-
-.u-total-card { transition: transform 0.45s var(--u-ease-spring), box-shadow 0.45s var(--u-ease-out), background 0.6s ease, border-color 0.3s ease; }
-.u-total-card:hover {
-    background:
-        radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--u-accent) 32%, transparent), transparent 60%),
-        radial-gradient(120% 80% at 15% 0%, rgba(37, 99, 235, 0.22), transparent 55%),
-        linear-gradient(165deg, var(--u-dark-1) 0%, var(--u-dark-2) 55%, var(--u-dark-3) 100%);
-    box-shadow: 0 34px 70px -24px color-mix(in srgb, var(--u-accent) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-.u-total-card__amount { transform-origin: left center; }
-.u-total-card:hover .u-total-card__amount:not(.is-morphing) {
-    transform: scale(1.05);
-    text-shadow: 0 0 24px color-mix(in srgb, var(--u-accent) 60%, transparent);
-}
-.u-total-card:hover .u-total-card__amount .u-money__currency { color: var(--u-accent); }
-.u-total-card__label { transition: color 0.35s ease, letter-spacing 0.45s var(--u-ease-out); }
-.u-total-card:hover .u-total-card__label { color: #dbe7ff; letter-spacing: 1.2px; }
-.u-total-card .u-sparkline__svg { transition: transform 0.5s var(--u-ease-spring); transform-origin: bottom; }
-.u-total-card:hover .u-sparkline__svg { transform: scaleY(1.18); }
-.u-total-card:hover .u-sparkline__line { stroke-width: 2.8; }
-.u-total-card:hover .u-badge--type { border-color: var(--u-accent); background: color-mix(in srgb, var(--u-accent) 18%, transparent); }
 ```
 
 ### resources/views/utilisateur/components/card/total-card.js · signatures only
 ```js
 import { formatMoney } from '../../ui/text/format.js';
+import { setOdometer } from '../../ui/animation/odometer.js';
+import { previousPeriod, periodValue, renderTrend } from '../../ui/text/trend.js';
+
+const pctFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function initTotalCards(root = document, data = {}) { … }
 ```
 
-_3 files not shown here (token budget): open them from the list above._
+_6 files not shown here (token budget): open them from the list above._

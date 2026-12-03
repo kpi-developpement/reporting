@@ -11,7 +11,7 @@ flowchart LR
   m22["routes…tests<br/><small>5 files · 16 endpoints</small>"]
   end
   subgraph s1["app/"]
-  m1["app<br/><small>19 files</small>"]
+  m1["app<br/><small>20 files</small>"]
   end
   subgraph s2["config/"]
   m2["config<br/><small>12 files</small>"]
@@ -28,32 +28,34 @@ flowchart LR
   m10["resources/partials<br/><small>1 files</small>"]
   m11["resources/utilisateur<br/><small>3 files</small>"]
   m12["resources/card<br/><small>13 files</small>"]
-  m13["resources/chart<br/><small>7 files</small>"]
+  m13["resources/chart<br/><small>10 files</small>"]
   m14["resources/feedback<br/><small>3 files</small>"]
   m15["resources/input<br/><small>8 files</small>"]
-  m16["resources/navigation<br/><small>3 files</small>"]
+  m16["resources/navigation<br/><small>11 files</small>"]
   m17["resources/layouts…pages<br/><small>4 files</small>"]
-  m18["resources/animation<br/><small>16 files</small>"]
-  m19["resources/microinteraction<br/><small>14 files</small>"]
-  m20["resources/text<br/><small>11 files</small>"]
+  m18["resources/animation<br/><small>18 files</small>"]
+  m19["resources/microinteraction<br/><small>15 files</small>"]
+  m20["resources/text<br/><small>15 files</small>"]
   m21["resources/theme<br/><small>2 files</small>"]
   end
-  m11 -->|5| m18
+  m11 -->|6| m18
   m2 -->|4| m1
+  m12 -->|4| m20
   m11 -->|4| m19
   m22 -->|4| m1
   m3 -->|3| m1
   m19 -->|3| m18
-  m12 -->|2| m20
+  m16 -->|3| m1
+  m11 -->|3| m13
+  m11 -->|3| m16
+  m12 -->|2| m18
   m17 -->|2| m1
-  m16 -->|2| m1
   m11 -->|2| m12
-  m11 -->|2| m13
   m11 -->|2| m15
   m18 -->|1| m20
+  m12 -->|1| m13
   m13 -->|1| m18
   m13 -->|1| m15
   m13 -->|1| m20
   m11 -->|1| m14
-  m11 -->|1| m16
 ```

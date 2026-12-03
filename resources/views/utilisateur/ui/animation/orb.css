@@ -8,7 +8,7 @@
         radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9), transparent 32%),
         radial-gradient(circle at 70% 75%, rgba(20, 184, 166, 0.7), transparent 55%),
         linear-gradient(140deg, #1e3a8a, var(--u-blue) 45%, #38bdf8);
-    box-shadow: 0 30px 60px -20px rgba(29, 78, 216, 0.65), inset 0 -12px 30px rgba(4, 8, 20, 0.45), 0 0 0 10px rgba(255, 255, 255, 0.35);
+    box-shadow: 0 30px 60px -20px rgb(var(--u-brand-rgb) / 0.65), inset 0 -12px 30px rgba(4, 8, 20, 0.45), 0 0 0 10px rgba(255, 255, 255, 0.35);
     animation: u-orb-float 6s ease-in-out infinite;
 }
 .u-orb__chart { width: 62%; overflow: visible; }
@@ -16,13 +16,13 @@
     fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round;
     filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8));
     stroke-dasharray: 200; stroke-dashoffset: 200;
-    animation: u-orb-draw 3.2s var(--u-ease-out) 0.4s infinite alternate;
+    animation: u-orb-draw 2.4s var(--u-ease-out) 0.4s forwards; /* une fois : un tracé SVG filtré repeint à chaque frame */
 }
 
 .u-orb__ring {
     position: absolute; inset: 6%;
     border-radius: 50%;
-    border: 1.5px solid rgba(29, 78, 216, 0.22);
+    border: 1.5px solid rgb(var(--u-brand-rgb) / 0.22);
     transform-style: preserve-3d;
 }
 .u-orb__ring--1 { transform: rotateX(68deg) rotateZ(0deg); animation: u-orb-ring 14s linear infinite; }
@@ -43,9 +43,7 @@
     display: flex; flex-direction: column;
     padding: 9px 14px;
     border-radius: var(--u-radius-md);
-    background: rgba(255, 255, 255, 0.82);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: rgb(255 255 255 / 0.94);
     border: 1px solid rgba(255, 255, 255, 0.9);
     box-shadow: var(--u-shadow-md);
     font-size: 11px; color: var(--u-ink-500);

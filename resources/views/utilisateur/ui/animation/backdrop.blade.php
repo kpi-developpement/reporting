@@ -1,16 +1,11 @@
-{{-- Fond animé de la page :
-     mesh de halos (parallax souris) + aurore conique + faisceaux + grille éclairée par la souris + grain + particules. --}}
+{{-- Fond animé de la page. Conçu pour 60 fps :
+     - tout ce qui est fixe (aurore, grille, grain) est peint UNE fois dans le calque du fond ;
+     - seuls 3 halos, 1 faisceau et la lampe bougent, en transform uniquement (GPU). --}}
 <div class="u-backdrop" data-u-backdrop aria-hidden="true">
-    <div class="u-backdrop__mesh">
-        <span class="u-backdrop__blob u-backdrop__blob--1" data-depth="0.6"></span>
-        <span class="u-backdrop__blob u-backdrop__blob--2" data-depth="-0.5"></span>
-        <span class="u-backdrop__blob u-backdrop__blob--3" data-depth="0.35"></span>
-        <span class="u-backdrop__blob u-backdrop__blob--4" data-depth="-0.3"></span>
-    </div>
-    <div class="u-backdrop__aurora"></div>
-    <div class="u-backdrop__beams"><span></span><span></span><span></span></div>
-    <div class="u-backdrop__grid"></div>
-    <div class="u-backdrop__grid u-backdrop__grid--lit"></div>
+    <span class="u-backdrop__blob u-backdrop__blob--1" data-depth="40"></span>
+    <span class="u-backdrop__blob u-backdrop__blob--2" data-depth="-50"></span>
+    <span class="u-backdrop__blob u-backdrop__blob--3" data-depth="30"></span>
+    <span class="u-backdrop__beam"></span>
+    <div class="u-backdrop__lamp" data-u-backdrop-lamp></div>
     <canvas class="u-backdrop__particles" data-u-particles></canvas>
-    <div class="u-backdrop__grain"></div>
 </div>
