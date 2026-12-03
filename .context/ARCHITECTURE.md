@@ -7,6 +7,7 @@
 flowchart LR
   subgraph s0["./"]
   m0["root<br/><small>6 files</small>"]
+  m10["routes…tests<br/><small>5 files · 16 endpoints</small>"]
   end
   subgraph s1["app/"]
   m1["app<br/><small>10 files</small>"]
@@ -15,19 +16,17 @@ flowchart LR
   m2["config<br/><small>12 files</small>"]
   end
   subgraph s3["database/"]
-  m3["database<br/><small>11 files</small>"]
+  m3["database<br/><small>9 files</small>"]
   end
-  subgraph s4["reporting-main/"]
-  m4["reporting-main<br/><small>2 files</small>"]
-  m5["reporting-main/css…js<br/><small>3 files</small>"]
-  m6["reporting-main/views<br/><small>2 files</small>"]
-  m7["reporting-main/admin<br/><small>1 files</small>"]
-  m8["reporting-main/auth<br/><small>1 files</small>"]
-  m9["reporting-main/exports<br/><small>2 files</small>"]
-  m10["reporting-main/partials<br/><small>1 files</small>"]
-  m11["reporting-main/routes…tests<br/><small>5 files · 16 endpoints</small>"]
+  subgraph s4["resources/"]
+  m4["resources/css…js<br/><small>5 files</small>"]
+  m5["resources/views<br/><small>2 files</small>"]
+  m6["resources/admin<br/><small>1 files</small>"]
+  m7["resources/auth<br/><small>1 files</small>"]
+  m8["resources/exports<br/><small>2 files</small>"]
+  m9["resources/partials<br/><small>1 files</small>"]
   end
   m2 -->|4| m1
   m3 -->|3| m1
-  m11 -->|3| m1
+  m10 -->|3| m1
 ```

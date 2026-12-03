@@ -3,7 +3,7 @@
 **Path:** `app`
 **Content:** 4 controller, 1 service, 4 entity, 1 config · 10 files
 **Data models:** ExportBatch, ExportRow, User
-**Used by:** `config` (4), `database` (3), `reporting-main-routes-tests` (3)
+**Used by:** `config` (4), `database` (3), `routes-tests` (3)
 
 ## Flows (entry → service → repository → model)
 - AdminUserController → User

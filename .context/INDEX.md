@@ -4,42 +4,41 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Tailwind, Vite, Axios
-**Files mapped:** 56 — php 44, json 4, js 3, bash 1, md 1, xml 1, text 1, css 1
+**Files mapped:** 54 — php 44, js 3, json 2, bash 1, md 1, xml 1, text 1, css 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Tailwind, Vite, Axios · 56 files
+- `./` — Laravel 12, PHP, Tailwind, Vite, Axios · 54 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
 
-## Modules (12) — open `.context/modules/<file>` only for the ones you need
-- `root.md` — `./` · 1 config · words: composer
+## Modules (11) — open `.context/modules/<file>` only for the ones you need
+- `root.md` — `./` · 1 config
 - `app.md` — `app/` · 4 controller, 1 service, 4 entity, 1 config · words: user, export, access, ensure, admin, auth
 - `config.md` — `config/` · 1 service, 9 config · words: bootstrap, auth, cache
 - `database.md` — `database/` · 1 hook/store · words: user, admin, cache, export
-- `reporting-main.md` — `reporting-main/` · 2 files · words: reporting, composer
-- `reporting-main-css-js.md` — `reporting-main/resources/` · 3 files · words: reporting, bootstrap
-- `reporting-main-views.md` — `reporting-main/resources/views/` · 2 page · words: blade, reporting, choix, dashboard, export
-- `reporting-main-admin.md` — `reporting-main/resources/views/admin/` · 1 page · words: admin, blade, user
-- `reporting-main-auth.md` — `reporting-main/resources/views/auth/` · 1 page · words: auth, blade, login
-- `reporting-main-exports.md` — `reporting-main/resources/views/exports/` · 2 page · words: blade, export
-- `reporting-main-partials.md` — `reporting-main/resources/views/partials/` · 1 page · words: blade
-- `reporting-main-routes-tests.md` — `reporting-main/` · 2 controller, 3 test, 16 endpoints · words: reporting, example, choix, dashboard, export, login
+- `resources-css-js.md` — `resources/` · 5 files · words: bootstrap
+- `resources-views.md` — `resources/views/` · 2 page · words: blade, choix, dashboard, export
+- `resources-admin.md` — `resources/views/admin/` · 1 page · words: admin, blade, user
+- `resources-auth.md` — `resources/views/auth/` · 1 page · words: auth, blade, login
+- `resources-exports.md` — `resources/views/exports/` · 2 page · words: blade, export
+- `resources-partials.md` — `resources/views/partials/` · 1 page · words: blade
+- `routes-tests.md` — `./` · 2 controller, 3 test, 16 endpoints · words: example, choix, dashboard, export, login
 
 ## Conventions (follow them for new files)
-- controller (6): `app/Http/Controllers/`, `reporting-main/routes/` · `.php`
-- page (7): `reporting-main/resources/views/**` (5 dirs) · `.php`
+- controller (6): `app/Http/Controllers/`, `routes/` · `.php`
+- page (7): `resources/views/**` (5 dirs) · `.php`
 - service (2): `app/Providers/`, `config/` · `.php`
 - entity (4): `app/Models/` · `.php`
-- test (3): `reporting-main/tests/**` (3 dirs) · name `*Test.php`
+- test (3): `tests/**` (3 dirs) · name `*Test.php`
 
 ## 🔴 Red zones — ask the user before modifying
-- secrets / env: `.env.example`, `reporting-main/.env.example`
-- app config: `config/app.php`, `config/auth.php`, `config/database.php`, `reporting-main/config/app.php`, `reporting-main/config/auth.php`, `reporting-main/config/database.php`
-- database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +10
-- security / auth: `app/Http/Controllers/AuthController.php`, `config/auth.php`, `reporting-main/app/Http/Controllers/AuthController.php`, `reporting-main/config/auth.php`, `reporting-main/resources/views/auth/login.blade.php`, `resources/views/auth/login.blade.php`
+- secrets / env: `.env.example`
+- app config: `config/app.php`, `config/auth.php`, `config/database.php`
+- database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +2
+- security / auth: `app/Http/Controllers/AuthController.php`, `config/auth.php`, `resources/views/auth/login.blade.php`
 
 ## ⚠️ Big files — grep or read a line range, never the whole file
-- `reporting-main/resources/views/exports/index.blade.php` ~25.4k tokens
-- `reporting-main/resources/views/admin/users/index.blade.php` ~6.4k tokens
+- `resources/views/exports/index.blade.php` ~25.4k tokens
+- `resources/views/admin/users/index.blade.php` ~6.4k tokens
 - `app/Http/Controllers/ExportController.php` ~5.4k tokens
