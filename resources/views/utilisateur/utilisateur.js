@@ -1,6 +1,12 @@
 // Point d'entrée JS de l'interface utilisateur (compilé par Vite).
 // Chaque composant expose une fonction init*() ; on les branche ici.
 import { initParticles } from './ui/animation/particles.js';
+import { initBackdrop } from './ui/animation/backdrop.js';
+import { initScrollProgress } from './ui/animation/scroll-progress.js';
+import { initMagnetic } from './ui/microinteraction/magnetic.js';
+import { initCursor } from './ui/microinteraction/cursor.js';
+import { initTopbar } from './components/navigation/topbar.js';
+import { initSummaryBand } from './components/card/summary-band.js';
 import { initReveal } from './ui/animation/reveal.js';
 import { initCountUp } from './ui/animation/count-up.js';
 import { initRipple } from './ui/microinteraction/ripple.js';
@@ -23,6 +29,11 @@ function boot() {
 
     // Micro-interactions & fond
     initParticles();
+    initBackdrop();
+    initScrollProgress();
+    initCursor();
+    initMagnetic();
+    initTopbar();
     initRipple();
     initSpotlight();
     initAlerts();
@@ -31,6 +42,7 @@ function boot() {
     initSegmented();
     initPeriodPicker();
     initTotalCards(document, data);
+    initSummaryBand(document, data);
     initSparklines(document, data);
     initEvolutionChart(document, data);
     initCountUp();

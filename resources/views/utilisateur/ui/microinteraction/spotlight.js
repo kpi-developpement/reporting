@@ -1,9 +1,9 @@
-// Met à jour --mx / --my pour le halo, et incline la carte si data-u-tilt.
+// Met à jour --mx / --my (halo data-u-spotlight, remplissage data-u-fill) et incline la carte si data-u-tilt.
 import { prefersReducedMotion } from '../animation/motion.js';
 
 export function initSpotlight(root = document) {
     const reduced = prefersReducedMotion();
-    root.querySelectorAll('[data-u-spotlight]').forEach((card) => {
+    root.querySelectorAll('[data-u-spotlight], [data-u-fill]').forEach((card) => {
         const tilt = card.hasAttribute('data-u-tilt') && !reduced;
         card.addEventListener('pointermove', (e) => {
             const r = card.getBoundingClientRect();

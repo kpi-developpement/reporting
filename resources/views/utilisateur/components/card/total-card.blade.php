@@ -4,8 +4,10 @@
 <article class="u-card u-card--dark u-total-card u-reveal"
          data-type="{{ $total['type'] }}"
          data-u-total-card
-         data-u-spotlight data-u-tilt
+         data-u-spotlight data-u-tilt data-u-border-glow data-u-shine
          style="--d: {{ $delay }}ms">
+    <span class="u-border-glow" aria-hidden="true"></span>
+    <span class="u-shine" aria-hidden="true"></span>
     <header class="u-total-card__head">
         <x-ui::text.badge variant="type">{{ $total['type'] }}</x-ui::text.badge>
         <button type="button" class="u-total-card__toggle u-press" data-u-total-toggle data-u-ripple aria-pressed="false">

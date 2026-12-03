@@ -16,7 +16,9 @@
     @vite(['resources/views/utilisateur/utilisateur.css', 'resources/views/utilisateur/utilisateur.js'])
 </head>
 <body class="u-body" data-page="@yield('page')">
+    <x-ui::animation.scroll-progress />
     <x-ui::animation.backdrop />
+    <x-ui::microinteraction.cursor />
 
     <div class="u-shell">
         <div class="u-topbar-wrap">

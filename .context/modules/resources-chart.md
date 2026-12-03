@@ -2,7 +2,7 @@
 # Module `resources/chart`
 **Path:** `resources/views/utilisateur/components/chart`
 **Content:** 7 page · 7 files
-**Uses:** `resources-ui` (2), `resources-input` (1)
+**Uses:** `resources-animation` (1), `resources-input` (1), `resources-text` (1)
 **Used by:** `resources-utilisateur` (2)
 
 ## Files
@@ -27,7 +27,8 @@
         $seriesOptions[] = ['value' => $t, 'label' => $t, 'swatch' => $colors[$t] ?? 'var(--u-blue)'];
     }
 @endphp
-<section class="u-card u-card--dark u-evolution u-reveal" data-type="CHART" data-u-evolution style="--d: {{ $delay }}ms">
+<section class="u-card u-card--dark u-evolution u-reveal" data-type="CHART" data-u-evolution data-u-border-glow style="--d: {{ $delay }}ms">
+    <span class="u-border-glow" aria-hidden="true"></span>
     <header class="u-evolution__head">
         <div>
             <h2 class="u-evolution__title"><i class="fa-solid fa-chart-area" aria-hidden="true"></i> Évolution mensuelle par catégorie</h2>
@@ -123,6 +124,12 @@
     .u-evolution { padding: 20px 16px; }
     .u-evolution__stage { height: 280px; }
 }
+.u-evolution__chip { transition: opacity 0.3s ease, filter 0.3s ease, background 0.3s ease, transform 0.4s var(--u-ease-spring), border-color 0.3s ease; }
+.u-evolution__chip:hover { transform: translateY(-3px); border-color: var(--c); }
+.u-evolution__chip:hover .u-evolution__chip-line { width: 22px; }
+.u-evolution__chip-line { transition: width 0.4s var(--u-ease-spring); }
+.u-evolution__stage { transition: border-color 0.4s ease, box-shadow 0.4s ease; }
+.u-evolution:hover .u-evolution__stage { border-color: rgba(96, 165, 250, 0.3); box-shadow: inset 0 0 60px rgba(56, 189, 248, 0.06); }
 ```
 
 ### resources/views/utilisateur/components/chart/evolution-chart.js · signatures only

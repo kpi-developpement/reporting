@@ -21,6 +21,8 @@ RUN install-php-extensions pdo_mysql pdo_sqlite zip gd intl bcmath opcache \
     && apt-get update && apt-get install -y --no-install-recommends unzip git \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+# Limites d'upload (2 Go) + opcache/JIT
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/zz-uploads.ini
 
 WORKDIR /var/www/html
 

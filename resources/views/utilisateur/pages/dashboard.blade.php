@@ -1,4 +1,5 @@
 {{-- Dashboard d'une société (lecture seule).
+     Structure : hero → 01 résumé + totaux → 02 contrôle qualité → 03 évolution.
      Données : App\Services\Utilisateur\DashboardService::build(). --}}
 @extends('utilisateur.layouts.app', ['active' => $societe])
 
@@ -22,12 +23,16 @@
             <x-ui::text.page-title text="Exports RACC / SAV / PRESTA" />
             <p class="u-hero__sub u-rise" style="--d: 260ms">Totaux calculés à partir des fichiers importés, par année ou par mois.</p>
         </div>
-        <x-u::input.period-picker :options="$periodOptions" class="u-rise" style="--d: 200ms" />
+        <x-u::input.period-picker :options="$periodOptions" class="u-rise" style="--d: 200ms" data-u-magnetic="0.15" />
     </header>
 
     @if (session('success'))<x-u::feedback.alert type="success" :message="session('success')" />@endif
     @if (session('error'))<x-u::feedback.alert type="error" :message="session('error')" />@endif
     @if ($errors->any())<x-u::feedback.alert type="error" :message="$errors->first()" />@endif
+
+    <x-ui::text.section-title index="1" icon="fa-coins" title="Totaux de la période" hint="Cliquez sur une carte pour voir le brut" class="u-rise" style="--d: 300ms" />
+
+    <x-u::card.summary-band :totals="$totals" />
 
     <section class="u-grid-3" aria-label="Totaux par type d'export">
         @foreach ($totals as $total)
@@ -35,13 +40,15 @@
         @endforeach
     </section>
 
-    <x-ui::text.section-title icon="fa-calculator" title="Contrôle qualité & Delta" hint="Dernier import par type" class="u-reveal" />
+    <x-ui::text.section-title index="2" icon="fa-calculator" title="Contrôle qualité & Delta" hint="Dernier import par type" class="u-reveal" />
 
     <section class="u-grid-3" aria-label="Contrôle qualité">
         @foreach ($quality as $q)
             <x-u::card.quality-card :quality="$q" :delay="$loop->index * 100" />
         @endforeach
     </section>
+
+    <x-ui::text.section-title index="3" icon="fa-chart-area" title="Évolution mensuelle" hint="Survolez la courbe" class="u-reveal" />
 
     <x-u::chart.evolution-chart :types="$types" :years="$chartYears" :default-year="$defaultYear" :delay="120" />
 @endsection

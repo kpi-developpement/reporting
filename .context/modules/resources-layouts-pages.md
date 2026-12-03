@@ -32,7 +32,9 @@
     @vite(['resources/views/utilisateur/utilisateur.css', 'resources/views/utilisateur/utilisateur.js'])
 </head>
 <body class="u-body" data-page="@yield('page')">
+    <x-ui::animation.scroll-progress />
     <x-ui::animation.backdrop />
+    <x-ui::microinteraction.cursor />
 
     <div class="u-shell">
         <div class="u-topbar-wrap">
@@ -53,7 +55,7 @@
 
 ### resources/views/utilisateur/pages/accueil.blade.php
 ```php
-{{-- Accueil utilisateur : statistiques + choix de la société.
+{{-- Accueil utilisateur : hero (texte + orbe animé), statistiques, choix de la société.
      Données : $access, $stats, $societes (App\Services\Utilisateur\AccueilService). --}}
 @extends('utilisateur.layouts.app', ['active' => 'home'])
 
@@ -61,23 +63,42 @@
 @section('page', 'accueil')
 
 @section('content')
-    <header class="u-hero u-rise" style="--d: 40ms">
-        <x-ui::text.kicker icon="fa-hand-sparkles">Bienvenue</x-ui::text.kicker>
-        <x-ui::text.page-title :text="'Bonjour, '.$access->displayName" />
-        <p class="u-hero__sub">Choisissez une société pour consulter ses exports, son contrôle qualité et son évolution mensuelle.</p>
+    <header class="u-hero u-hero--split">
+        <div class="u-hero__text">
+            <x-ui::text.kicker icon="fa-hand-sparkles" class="u-rise" style="--d: 40ms">Bienvenue</x-ui::text.kicker>
+            <x-ui::text.page-title :text="'Bonjour, '.$access->displayName" />
+            <p class="u-hero__sub u-rise" style="--d: 320ms">Choisissez une société pour consulter ses exports, son contrôle qualité et son évolution mensuelle.</p>
+            <div class="u-hero__actions u-rise" style="--d: 400ms">
+                @foreach ($societes as $societe)
+                    @if ($societe['allowed'])
+                        <a href="{{ route('exports.index', ['societe' => $societe['key']]) }}" class="u-hero__cta u-hero__cta--{{ $societe['key'] }}" data-u-magnetic="0.25" data-u-ripple>
+                            <i class="fa-solid {{ $societe['icon'] }}" aria-hidden="true"></i>
+                            Ouvrir {{ $societe['label'] }}
+                            <i class="fa-solid fa-arrow-right u-hero__cta-arrow" aria-hidden="true"></i>
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+        <x-ui::animation.orb class="u-hero__visual u-rise" style="--d: 200ms" :chips="[
+            ['value' => $stats[1]['value'], 'label' => 'Imports au total'],
+            ['value' => $stats[2]['value'], 'label' => 'Ce mois-ci'],
+            ['value' => $stats[0]['value'], 'label' => 'Société(s) accessible(s)'],
+        ]" />
     </header>
 
-    <section class="u-grid-4 u-rise" style="--d: 100ms" aria-label="Statistiques">
+    <section class="u-grid-4" aria-label="Statistiques">
         @foreach ($stats as $stat)
-            <x-u::card.stat-card :icon="$stat['icon']" :value="$stat['value']" :label="$stat['label']" :compact="$stat['compact'] ?? false" />
+            <x-u::card.stat-card :icon="$stat['icon']" :value="$stat['value']" :label="$stat['label']" :compact="$stat['compact'] ?? false"
+                                 class="u-rise" style="--d: {{ 460 + $loop->index * 70 }}ms" />
         @endforeach
     </section>
 
-    <x-ui::text.section-title icon="fa-building" title="Vos sociétés" hint="Sélectionnez pour ouvrir" class="u-rise" style="--d: 140ms" />
+    <x-ui::text.section-title index="1" icon="fa-building" title="Vos sociétés" hint="Survolez · cliquez pour ouvrir" class="u-reveal" />
 
     <section class="u-grid-2">
         @foreach ($societes as $societe)
-            <x-u::card.societe-card :societe="$societe" class="u-rise" style="--d: {{ 180 + $loop->index * 70 }}ms" />
+            <x-u::card.societe-card :societe="$societe" class="u-reveal" style="--d: {{ $loop->index * 110 }}ms" />
         @endforeach
     </section>
 @endsection
@@ -86,6 +107,7 @@
 ### resources/views/utilisateur/pages/dashboard.blade.php
 ```php
 {{-- Dashboard d'une société (lecture seule).
+     Structure : hero → 01 résumé + totaux → 02 contrôle qualité → 03 évolution.
      Données : App\Services\Utilisateur\DashboardService::build(). --}}
 @extends('utilisateur.layouts.app', ['active' => $societe])
 
@@ -109,12 +131,16 @@
             <x-ui::text.page-title text="Exports RACC / SAV / PRESTA" />
             <p class="u-hero__sub u-rise" style="--d: 260ms">Totaux calculés à partir des fichiers importés, par année ou par mois.</p>
         </div>
-        <x-u::input.period-picker :options="$periodOptions" class="u-rise" style="--d: 200ms" />
+        <x-u::input.period-picker :options="$periodOptions" class="u-rise" style="--d: 200ms" data-u-magnetic="0.15" />
     </header>
 
     @if (session('success'))<x-u::feedback.alert type="success" :message="session('success')" />@endif
     @if (session('error'))<x-u::feedback.alert type="error" :message="session('error')" />@endif
     @if ($errors->any())<x-u::feedback.alert type="error" :message="$errors->first()" />@endif
+
+    <x-ui::text.section-title index="1" icon="fa-coins" title="Totaux de la période" hint="Cliquez sur une carte pour voir le brut" class="u-rise" style="--d: 300ms" />
+
+    <x-u::card.summary-band :totals="$totals" />
 
     <section class="u-grid-3" aria-label="Totaux par type d'export">
         @foreach ($totals as $total)
@@ -122,13 +148,15 @@
         @endforeach
     </section>
 
-    <x-ui::text.section-title icon="fa-calculator" title="Contrôle qualité & Delta" hint="Dernier import par type" class="u-reveal" />
+    <x-ui::text.section-title index="2" icon="fa-calculator" title="Contrôle qualité & Delta" hint="Dernier import par type" class="u-reveal" />
 
     <section class="u-grid-3" aria-label="Contrôle qualité">
         @foreach ($quality as $q)
             <x-u::card.quality-card :quality="$q" :delay="$loop->index * 100" />
         @endforeach
     </section>
+
+    <x-ui::text.section-title index="3" icon="fa-chart-area" title="Évolution mensuelle" hint="Survolez la courbe" class="u-reveal" />
 
     <x-u::chart.evolution-chart :types="$types" :years="$chartYears" :default-year="$defaultYear" :delay="120" />
 @endsection
@@ -140,10 +168,40 @@
 
 ### resources/views/utilisateur/pages/hero.css
 ```css
-.u-hero { margin: 0 var(--u-space-1) var(--u-space-8); }
+.u-hero { margin: var(--u-space-4) var(--u-space-1) var(--u-space-6); }
 .u-hero--row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--u-space-5); flex-wrap: wrap; }
+.u-hero--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--u-space-8);
+    margin-bottom: var(--u-space-8);
+}
 .u-hero .u-kicker { margin-bottom: var(--u-space-3); }
 .u-hero__badges { display: flex; align-items: center; gap: var(--u-space-2); flex-wrap: wrap; margin-bottom: var(--u-space-3); }
 .u-hero__badges b { color: var(--u-ink-900); }
-.u-hero__sub { margin: 0; max-width: 620px; font-size: var(--u-text-md); color: var(--u-ink-500); }
+.u-hero__sub { margin: 0; max-width: 560px; font-size: 15px; line-height: 1.65; color: var(--u-ink-500); }
+.u-hero--split .u-page-title { font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -1.6px; }
+
+.u-hero__actions { display: flex; flex-wrap: wrap; gap: var(--u-space-3); margin-top: var(--u-space-6); }
+.u-hero__cta {
+    --c1: var(--u-kyntus-1); --c2: var(--u-kyntus-2);
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 13px 20px;
+    border-radius: var(--u-radius-md);
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    color: #fff; text-decoration: none;
+    font-weight: 700; font-size: 14px;
+    box-shadow: 0 14px 26px -12px var(--c1);
+    transition: box-shadow 0.4s ease, padding 0.45s var(--u-ease-spring), filter 0.3s ease;
+}
+.u-hero__cta--tesseo { --c1: var(--u-tesseo-1); --c2: var(--u-tesseo-2); }
+.u-hero__cta-arrow { transition: transform 0.45s var(--u-ease-spring); }
+.u-hero__cta:hover { padding-right: 26px; filter: brightness(1.08); box-shadow: 0 20px 34px -12px var(--c1); }
+.u-hero__cta:hover .u-hero__cta-arrow { transform: translateX(6px); }
+
+@media (max-width: 900px) {
+    .u-hero--split { grid-template-columns: 1fr; }
+    .u-hero__visual { order: -1; width: min(260px, 70vw); }
+}
 ```

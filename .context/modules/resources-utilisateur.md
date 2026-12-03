@@ -2,7 +2,7 @@
 # Module `resources/utilisateur`
 **Path:** `resources/views/utilisateur/*`
 **Content:** 3 page · 3 files
-**Uses:** `resources-ui` (5), `resources-chart` (2), `resources-input` (2), `resources-card` (1), `resources-feedback` (1)
+**Uses:** `resources-animation` (5), `resources-microinteraction` (4), `resources-card` (2), `resources-chart` (2), `resources-input` (2), `resources-feedback` (1), `resources-navigation` (1)
 
 ## Files
 - `resources/views/utilisateur/README.md` · page
@@ -58,11 +58,18 @@ utilisateur/
 @import './ui/animation/backdrop.css';
 @import './ui/animation/reveal.css';
 @import './ui/animation/word-reveal.css';
+@import './ui/animation/scroll-progress.css';
+@import './ui/animation/page-transition.css';
+@import './ui/animation/orb.css';
 
 @import './ui/microinteraction/ripple.css';
 @import './ui/microinteraction/spotlight.css';
 @import './ui/microinteraction/live-dot.css';
 @import './ui/microinteraction/press.css';
+@import './ui/microinteraction/fill-hover.css';
+@import './ui/microinteraction/border-glow.css';
+@import './ui/microinteraction/shine.css';
+@import './ui/microinteraction/cursor.css';
 
 @import './ui/text/page-title.css';
 @import './ui/text/section-title.css';
@@ -77,6 +84,7 @@ utilisateur/
 @import './components/card/societe-card.css';
 @import './components/card/total-card.css';
 @import './components/card/quality-card.css';
+@import './components/card/summary-band.css';
 @import './components/chart/sparkline.css';
 @import './components/chart/evolution-chart.css';
 @import './components/input/segmented.css';
@@ -91,6 +99,12 @@ utilisateur/
 ### resources/views/utilisateur/utilisateur.js · signatures only
 ```js
 import { initParticles } from './ui/animation/particles.js';
+import { initBackdrop } from './ui/animation/backdrop.js';
+import { initScrollProgress } from './ui/animation/scroll-progress.js';
+import { initMagnetic } from './ui/microinteraction/magnetic.js';
+import { initCursor } from './ui/microinteraction/cursor.js';
+import { initTopbar } from './components/navigation/topbar.js';
+import { initSummaryBand } from './components/card/summary-band.js';
 import { initReveal } from './ui/animation/reveal.js';
 import { initCountUp } from './ui/animation/count-up.js';
 import { initRipple } from './ui/microinteraction/ripple.js';

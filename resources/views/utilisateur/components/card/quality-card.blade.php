@@ -4,7 +4,8 @@
     $q = $quality;
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ',');
 @endphp
-<article class="u-card u-card--dark u-quality-card u-reveal" data-type="{{ $q['type'] }}" data-u-spotlight style="--d: {{ $delay }}ms">
+<article class="u-card u-card--dark u-quality-card u-reveal" data-type="{{ $q['type'] }}" data-u-spotlight data-u-border-glow style="--d: {{ $delay }}ms">
+    <span class="u-border-glow" aria-hidden="true"></span>
     <header class="u-quality-card__head">
         <x-ui::text.badge variant="type">{{ $q['type'] }}</x-ui::text.badge>
         @if ($q['available'] && $q['showCq'])

@@ -9,7 +9,7 @@
     }
 @endphp
 <header class="u-topbar u-rise">
-    <a class="u-topbar__brand" href="{{ route('exports.choix') }}" aria-label="Reporting — accueil">
+    <a class="u-topbar__brand" data-u-magnetic="0.25" href="{{ route('exports.choix') }}" aria-label="Reporting — accueil">
         <span class="u-topbar__logo" aria-hidden="true"><i class="fa-solid fa-chart-column"></i></span>
         <span>
             <span class="u-topbar__name">Reporting</span>
@@ -17,7 +17,8 @@
         </span>
     </a>
 
-    <nav class="u-topbar__nav" aria-label="Navigation principale">
+    <nav class="u-topbar__nav" aria-label="Navigation principale" data-u-nav>
+        <span class="u-topbar__indicator" data-u-nav-indicator aria-hidden="true"></span>
         @foreach ($links as $link)
             <a href="{{ $link['href'] }}"
                class="u-topbar__link {{ $active === $link['key'] ? 'is-active' : '' }}"
@@ -37,7 +38,7 @@
         </span>
         <form action="{{ route('logout') }}" method="POST" class="u-topbar__logout-form">
             @csrf
-            <button type="submit" class="u-topbar__logout u-press" title="Déconnexion">
+            <button type="submit" class="u-topbar__logout u-press" data-u-magnetic="0.3" title="Déconnexion">
                 <i class="fa-solid fa-power-off" aria-hidden="true"></i><span>Déconnexion</span>
             </button>
         </form>

@@ -1,0 +1,23 @@
+.u-cursor { position: fixed; inset: 0; z-index: 200; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; }
+.u-cursor.is-on { opacity: 1; }
+.u-cursor__ring, .u-cursor__dot {
+    position: absolute; top: 0; left: 0;
+    border-radius: 50%;
+    translate: var(--x, -100px) var(--y, -100px);
+}
+.u-cursor__dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--u-blue); }
+.u-cursor__ring {
+    width: 34px; height: 34px; margin: -17px 0 0 -17px;
+    border: 1.5px solid rgba(29, 78, 216, 0.45);
+    translate: var(--rx, -100px) var(--ry, -100px);
+    transition: width 0.3s var(--u-ease-out), height 0.3s var(--u-ease-out), margin 0.3s var(--u-ease-out),
+                background 0.3s ease, border-color 0.3s ease;
+}
+.u-cursor.is-hover .u-cursor__ring {
+    width: 58px; height: 58px; margin: -29px 0 0 -29px;
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.7);
+}
+.u-cursor.is-down .u-cursor__ring { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+.u-cursor.is-dark .u-cursor__dot { background: #fff; }
+.u-cursor.is-dark .u-cursor__ring { border-color: rgba(147, 197, 253, 0.7); }

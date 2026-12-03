@@ -54,3 +54,25 @@
 .u-quality-card__empty i { font-size: 26px; color: var(--u-accent); opacity: 0.7; }
 .u-quality-card__empty p { margin: 0; }
 .u-quality-card__empty b { color: #fff; }
+
+/* --- Survol --- */
+.u-quality-card { transition: transform 0.45s var(--u-ease-spring), box-shadow 0.45s var(--u-ease-out), border-color 0.3s ease; }
+.u-quality-card:hover { transform: translateY(-6px); }
+.u-quality-card__row { position: relative; padding-inline: 10px; margin-inline: -10px; border-radius: 8px; transition: background 0.3s ease; }
+.u-quality-card__row::before {
+    content: ""; position: absolute; left: 0; top: 22%; bottom: 22%;
+    width: 3px; border-radius: 3px;
+    background: var(--u-accent);
+    box-shadow: 0 0 10px var(--u-accent);
+    transform: scaleY(0);
+    transition: transform 0.35s var(--u-ease-spring);
+}
+.u-quality-card__row:hover { background: rgba(255, 255, 255, 0.05); }
+.u-quality-card__row:hover::before { transform: scaleY(1); }
+.u-quality-card__row dt, .u-quality-card__row dd { transition: transform 0.35s var(--u-ease-spring), color 0.3s ease; }
+.u-quality-card__row:hover dt { transform: translateX(6px); color: #fff; }
+.u-quality-card__row:hover dd { color: var(--u-accent); }
+.u-quality-card__delta { transition: transform 0.45s var(--u-ease-spring), box-shadow 0.45s ease; }
+.u-quality-card__delta:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35), 0 0 0 3px color-mix(in srgb, var(--u-accent) 45%, transparent); }
+.u-quality-card__cq-ring { transition: transform 0.8s var(--u-ease-spring); }
+.u-quality-card:hover .u-quality-card__cq-ring { transform: rotate(360deg) scale(1.2); }

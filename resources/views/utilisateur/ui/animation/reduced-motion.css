@@ -9,3 +9,8 @@
     .u-reveal, .u-rise, .u-word { opacity: 1 !important; transform: none !important; filter: none !important; }
     .u-backdrop__blob { animation: none !important; }
 }
+@media (prefers-reduced-motion: reduce) {
+    .u-backdrop__beams, .u-backdrop__grain, .u-cursor { display: none !important; }
+    .u-backdrop__aurora, .u-orb *, .u-orb__core { animation: none !important; }
+    .u-orb__chart path { stroke-dashoffset: 0 !important; }
+}

@@ -36,7 +36,7 @@
 .u-topbar__name { display: block; font-family: var(--u-font-display); font-weight: 800; font-size: 16px; letter-spacing: 0.4px; line-height: 1.1; }
 .u-topbar__sub { display: block; margin-top: 3px; font-family: var(--u-font-mono); font-size: 9.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--u-ink-400); }
 
-.u-topbar__nav { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--u-radius-md); background: var(--u-surface-muted); border: 1px solid var(--u-line); }
+.u-topbar__nav { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--u-radius-md); background: var(--u-surface-muted); border: 1px solid var(--u-line); }
 .u-topbar__link {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 8px 14px;
@@ -47,8 +47,23 @@
     transition: background var(--u-dur-base) ease, color var(--u-dur-base) ease, box-shadow var(--u-dur-base) ease;
 }
 .u-topbar__link i { font-size: 12px; opacity: 0.8; }
-.u-topbar__link:hover { color: var(--u-blue); background: var(--u-surface); }
-.u-topbar__link.is-active { color: var(--u-blue); background: var(--u-surface); box-shadow: var(--u-shadow-sm), inset 0 -2px 0 var(--u-blue); }
+.u-topbar__link { position: relative; z-index: 1; }
+.u-topbar__link:hover, .u-topbar__link.is-active { color: var(--u-blue); }
+.u-topbar__link i { transition: transform 0.45s var(--u-ease-spring); }
+.u-topbar__link:hover i { transform: translateY(-2px) rotate(-10deg) scale(1.15); }
+
+/* Pastille qui glisse sous le lien survolé (revient sur l'onglet actif). */
+.u-topbar__indicator {
+    position: absolute; top: 4px; left: 0;
+    height: calc(100% - 8px);
+    width: var(--w, 0);
+    transform: translateX(var(--x, 0));
+    border-radius: 9px;
+    background: var(--u-surface);
+    box-shadow: var(--u-shadow-sm), inset 0 -2px 0 var(--u-blue);
+    opacity: var(--o, 0);
+    transition: transform 0.45s var(--u-ease-spring), width 0.45s var(--u-ease-spring), opacity 0.3s ease;
+}
 
 .u-topbar__right { display: flex; align-items: center; gap: var(--u-space-3); }
 .u-topbar__user { display: flex; align-items: center; gap: 10px; }

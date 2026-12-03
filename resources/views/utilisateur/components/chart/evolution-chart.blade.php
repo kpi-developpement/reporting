@@ -7,7 +7,8 @@
         $seriesOptions[] = ['value' => $t, 'label' => $t, 'swatch' => $colors[$t] ?? 'var(--u-blue)'];
     }
 @endphp
-<section class="u-card u-card--dark u-evolution u-reveal" data-type="CHART" data-u-evolution style="--d: {{ $delay }}ms">
+<section class="u-card u-card--dark u-evolution u-reveal" data-type="CHART" data-u-evolution data-u-border-glow style="--d: {{ $delay }}ms">
+    <span class="u-border-glow" aria-hidden="true"></span>
     <header class="u-evolution__head">
         <div>
             <h2 class="u-evolution__title"><i class="fa-solid fa-chart-area" aria-hidden="true"></i> Évolution mensuelle par catégorie</h2>

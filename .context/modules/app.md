@@ -15,7 +15,7 @@
 - `app/Http/Controllers/AdminUserController.php` · controller
 - `app/Http/Controllers/AuthController.php` · controller
 - `app/Http/Controllers/Controller.php` · controller
-- `app/Http/Controllers/ExportController.php` · controller · ~5.5k tok
+- `app/Http/Controllers/ExportController.php` · controller · ~5.7k tok
 - `app/Http/Controllers/Utilisateur/AccueilController.php` · controller
 - `app/Http/Controllers/Utilisateur/DashboardController.php` · controller
 - `app/Http/Middleware/EnsureUserAccess.php` · config
@@ -124,7 +124,7 @@ class ExportController extends Controller
 
     private const SOCIETES = ['kyntus', 'tesseo'];
 
-    private const INSERT_CHUNK_SIZE = 100;
+    private const INSERT_CHUNK_SIZE = 1000;
 
     private function requireAuthenticatedUser(): void
     { … }
