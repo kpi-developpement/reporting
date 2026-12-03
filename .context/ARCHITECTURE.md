@@ -17,7 +17,7 @@ flowchart LR
   m2["config<br/><small>12 files</small>"]
   end
   subgraph s3["database/"]
-  m3["database<br/><small>9 files</small>"]
+  m3["database<br/><small>10 files</small>"]
   end
   subgraph s4["resources/"]
   m5["resources/css…js<br/><small>3 files</small>"]

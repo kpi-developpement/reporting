@@ -4,10 +4,10 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Vite, Axios
-**Files mapped:** 133 — php 74, css 30, js 18, bash 2, md 2, json 2, yaml 2, dockerfile 1
+**Files mapped:** 134 — php 75, css 30, js 18, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Vite, Axios · 133 files
+- `./` — Laravel 12, PHP, Vite, Axios · 134 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
@@ -44,7 +44,7 @@
 ## 🔴 Red zones — ask the user before modifying
 - secrets / env: `.env.example`
 - app config: `config/app.php`, `config/auth.php`, `config/database.php`
-- database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +2
+- database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +3
 - security / auth: `app/Http/Controllers/AuthController.php`, `config/auth.php`, `resources/views/auth/login.blade.php`
 - CI / deploy: `Dockerfile`, `docker-compose.dev.yaml`, `docker-compose.yaml`
 

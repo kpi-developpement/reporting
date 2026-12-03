@@ -33,6 +33,10 @@ fi
 php artisan package:discover --ansi >/dev/null
 php artisan migrate --force --no-interaction
 
+if [ "${SEED_DEMO_USERS:-true}" = "true" ]; then
+    php artisan db:seed --class=DemoUserSeeder --force --no-interaction
+fi
+
 if [ "${APP_ENV:-production}" = "production" ]; then
     php artisan config:cache
     php artisan route:cache

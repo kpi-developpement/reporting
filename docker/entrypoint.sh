@@ -23,6 +23,11 @@ fi
 php artisan package:discover --ansi >/dev/null
 php artisan migrate --force --no-interaction
 
+# Comptes de démo (admin + utilisateur) : créés s'ils n'existent pas, jamais écrasés.
+if [ "${SEED_DEMO_USERS:-true}" = "true" ]; then
+    php artisan db:seed --class=DemoUserSeeder --force --no-interaction
+fi
+
 if [ "${APP_ENV:-production}" = "production" ]; then
     php artisan config:cache
     php artisan route:cache
