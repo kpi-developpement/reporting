@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Utilisateur\DashboardController as UserDashboardController;
 use App\Models\ExportBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,11 @@ class ExportController extends Controller
         $this->requireAuthenticatedUser();
 
         $societe = $this->getSociete($request);
+
+        // Utilisateurs (non-admin) : nouvelle interface dédiée, en lecture seule.
+        if (auth()->user()?->role !== 'admin') {
+            return app(UserDashboardController::class)->show($request, $societe);
+        }
 
         $allBatches = ExportBatch::query()
             ->where('societe', $societe)

@@ -1,0 +1,105 @@
+/* ==========================================================================
+   DESIGN TOKENS — interface utilisateur
+   Toute la charte est ici : couleurs, typo, rayons, ombres, mouvements.
+   Changer une valeur ici = changer tout le design utilisateur.
+   ========================================================================== */
+:root {
+    /* --- Typographie --- */
+    --u-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --u-font-display: 'Manrope', 'Inter', sans-serif;
+    --u-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --u-text-xs: 11px;
+    --u-text-sm: 12.5px;
+    --u-text-md: 14px;
+    --u-text-lg: 16px;
+    --u-text-xl: 20px;
+    --u-text-2xl: clamp(24px, 2.4vw, 30px);
+    --u-text-3xl: clamp(28px, 3.4vw, 40px);
+
+    /* --- Surfaces claires --- */
+    --u-bg: #f3f6fc;
+    --u-bg-top: #f8faff;
+    --u-surface: #ffffff;
+    --u-surface-muted: #f6f9fe;
+    --u-line: #e3eaf6;
+    --u-line-strong: #cfdaee;
+
+    /* --- Encre --- */
+    --u-ink-900: #0b1c3f;
+    --u-ink-700: #33486e;
+    --u-ink-500: #64789c;
+    --u-ink-400: #8a9bb8;
+
+    /* --- Marque --- */
+    --u-navy: #0f2a66;
+    --u-blue: #1d4ed8;
+    --u-blue-400: #60a5fa;
+    --u-blue-100: #dbe8ff;
+    --u-blue-50: #eff5ff;
+
+    /* --- Surfaces sombres (cartes KPI / courbe) --- */
+    --u-dark-1: #0d1a3b;
+    --u-dark-2: #070e24;
+    --u-dark-3: #040814;
+    --u-dark-ink: #f1f5ff;
+    --u-dark-ink-soft: #a6b9dc;
+    --u-dark-ink-muted: #7e96c4;
+    --u-dark-line: rgba(148, 163, 184, 0.16);
+
+    /* --- États --- */
+    --u-success: #059669;
+    --u-success-soft: #ecfdf5;
+    --u-danger: #e11d48;
+    --u-danger-soft: #fff1f2;
+    --u-warning: #f59e0b;
+
+    /* --- Catégories d'export (utilisées par cartes, courbes, tags) --- */
+    --u-racc: #3b82f6;
+    --u-sav: #f59e0b;
+    --u-presta: #14b8a6;
+    --u-chart: #38bdf8;
+
+    /* --- Sociétés --- */
+    --u-kyntus-1: #1e40af;
+    --u-kyntus-2: #3b82f6;
+    --u-kyntus-soft: #eef4ff;
+    --u-tesseo-1: #0f766e;
+    --u-tesseo-2: #14b8a6;
+    --u-tesseo-soft: #ecfdf9;
+
+    /* --- Espacements (base 4) --- */
+    --u-space-1: 4px;
+    --u-space-2: 8px;
+    --u-space-3: 12px;
+    --u-space-4: 16px;
+    --u-space-5: 20px;
+    --u-space-6: 24px;
+    --u-space-8: 32px;
+    --u-space-10: 40px;
+
+    /* --- Rayons --- */
+    --u-radius-sm: 8px;
+    --u-radius-md: 12px;
+    --u-radius-lg: 18px;
+    --u-radius-xl: 22px;
+    --u-radius-pill: 999px;
+
+    /* --- Ombres --- */
+    --u-shadow-sm: 0 4px 12px -6px rgba(15, 42, 102, 0.18);
+    --u-shadow-md: 0 12px 32px -18px rgba(15, 42, 102, 0.28);
+    --u-shadow-lg: 0 28px 56px -24px rgba(15, 42, 102, 0.38);
+    --u-shadow-dark: 0 22px 46px rgba(6, 15, 42, 0.22), 0 6px 16px rgba(6, 15, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --u-focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.35);
+
+    /* --- Mouvement --- */
+    --u-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --u-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --u-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+    --u-dur-fast: 150ms;
+    --u-dur-base: 240ms;
+    --u-dur-slow: 600ms;
+
+    /* --- Mise en page --- */
+    --u-container: 1180px;
+}

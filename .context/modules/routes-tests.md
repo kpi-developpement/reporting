@@ -2,7 +2,7 @@
 # Module `routes…tests`
 **Path:** `routes`, `tests`
 **Content:** 2 controller, 3 test, 16 endpoints · 5 files
-**Uses:** `app` (3)
+**Uses:** `app` (4)
 
 ## Endpoints
 - GET / → `routes/web.php`
@@ -51,6 +51,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\Utilisateur\AccueilController;
 
 Route::get('/', function () { … });
 

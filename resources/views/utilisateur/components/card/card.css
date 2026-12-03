@@ -1,0 +1,44 @@
+/* Bases partagées par toutes les cartes : surface claire (.u-card) et sombre (.u-card--dark).
+   Les couleurs par type (RACC / SAV / PRESTA) sont posées ici via data-type. */
+.u-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--u-surface);
+    border: 1px solid var(--u-line);
+    border-radius: var(--u-radius-xl);
+    box-shadow: var(--u-shadow-md);
+}
+
+.u-card--dark {
+    color: var(--u-dark-ink);
+    background:
+        radial-gradient(120% 80% at 15% 0%, rgba(37, 99, 235, 0.22), transparent 55%),
+        linear-gradient(165deg, var(--u-dark-1) 0%, var(--u-dark-2) 55%, var(--u-dark-3) 100%);
+    border-color: rgba(96, 165, 250, 0.16);
+    box-shadow: var(--u-shadow-dark);
+    transition:
+        transform 0.38s var(--u-ease-spring),
+        box-shadow 0.38s var(--u-ease-spring),
+        border-color 0.3s ease;
+}
+.u-card--dark::before {
+    content: "";
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent 5%, var(--u-accent) 50%, var(--u-blue-400) 80%, transparent 95%);
+    background-size: 200% 100%;
+    animation: u-line-flow 5s linear infinite;
+    z-index: 1;
+}
+.u-card--dark:hover {
+    border-color: rgba(147, 197, 253, 0.36);
+    box-shadow: 0 28px 60px rgba(6, 15, 42, 0.3), 0 0 28px var(--u-glow), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.u-card--dark > * { position: relative; z-index: 1; }
+
+[data-type="RACC"]   { --u-accent: var(--u-racc);   --u-glow: rgba(59, 130, 246, 0.22); }
+[data-type="SAV"]    { --u-accent: var(--u-sav);    --u-glow: rgba(245, 158, 11, 0.18); }
+[data-type="PRESTA"] { --u-accent: var(--u-presta); --u-glow: rgba(20, 184, 166, 0.2); }
+[data-type="CHART"]  { --u-accent: var(--u-chart);  --u-glow: rgba(56, 189, 248, 0.12); }
+
+@keyframes u-line-flow { to { background-position: 200% 0; } }

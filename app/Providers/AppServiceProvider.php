@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Interface utilisateur : composants Blade anonymes.
+        //   <x-u::card.total-card />        → resources/views/utilisateur/components/card/total-card.blade.php
+        //   <x-ui::text.page-title />       → resources/views/utilisateur/ui/text/page-title.blade.php
+        Blade::anonymousComponentPath(resource_path('views/utilisateur/components'), 'u');
+        Blade::anonymousComponentPath(resource_path('views/utilisateur/ui'), 'ui');
     }
 }

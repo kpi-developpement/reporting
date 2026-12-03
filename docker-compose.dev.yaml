@@ -1,0 +1,32 @@
+# Mode développement : code monté en direct + Vite (rechargement à chaud du front).
+#   docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up --build
+#   Application : http://localhost:2863   ·   Vite (HMR) : port 2864
+# Toute modification d'un .blade.php / .css / .js de resources/ recharge la page automatiquement.
+services:
+  app:
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+    volumes:
+      - .:/var/www/html
+      - /var/www/html/vendor
+      - database:/var/www/html/database/data
+      - storage:/var/www/html/storage
+    depends_on:
+      - vite
+
+  vite:
+    image: node:22-alpine
+    container_name: reporting-vite
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    environment:
+      VITE_HOST: 0.0.0.0
+      VITE_PORT: 2864
+      VITE_HMR_HOST: localhost
+      VITE_USE_POLLING: "true"
+    ports:
+      - "2864:2864"
+    volumes:
+      - .:/app
+      - /app/node_modules

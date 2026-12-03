@@ -3,32 +3,41 @@
 > Next: `grep -i "<word>" .context/FEATURES.md` → open 1–2 files in `.context/modules/` → open only the source files you need. Rules: AGENTS.md.
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-**Stack:** Laravel 12, PHP, Tailwind, Vite, Axios
-**Files mapped:** 54 — php 44, js 3, json 2, bash 1, md 1, xml 1, text 1, css 1
+**Stack:** Laravel 12, PHP, Vite, Axios
+**Files mapped:** 133 — php 74, css 30, js 18, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Tailwind, Vite, Axios · 54 files
+- `./` — Laravel 12, PHP, Vite, Axios · 133 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
 
-## Modules (11) — open `.context/modules/<file>` only for the ones you need
-- `root.md` — `./` · 1 config
-- `app.md` — `app/` · 4 controller, 1 service, 4 entity, 1 config · words: user, export, access, ensure, admin, auth
+## Modules (20) — open `.context/modules/<file>` only for the ones you need
+- `root.md` — `./` · 4 config
+- `app.md` — `app/` · 6 controller, 8 service, 4 entity, 1 config · words: user, access, export, accueil, dashboard, ensure
 - `config.md` — `config/` · 1 service, 9 config · words: bootstrap, auth, cache
 - `database.md` — `database/` · 1 hook/store · words: user, admin, cache, export
-- `resources-css-js.md` — `resources/` · 5 files · words: bootstrap
+- `docker-public.md` — `./` · 3 files
+- `resources-css-js.md` — `resources/` · 3 files · words: bootstrap
 - `resources-views.md` — `resources/views/` · 2 page · words: blade, choix, dashboard, export
 - `resources-admin.md` — `resources/views/admin/` · 1 page · words: admin, blade, user
 - `resources-auth.md` — `resources/views/auth/` · 1 page · words: auth, blade, login
 - `resources-exports.md` — `resources/views/exports/` · 2 page · words: blade, export
-- `resources-partials.md` — `resources/views/partials/` · 1 page · words: blade
+- `resources-partials.md` — `resources/views/partials/` · 1 page · words: blade, topbar
+- `resources-utilisateur.md` — `resources/views/utilisateur/` · 3 page
+- `resources-card.md` — `resources/views/utilisateur/components/card/` · 10 page · words: blade, total, quality, societe, stat
+- `resources-chart.md` — `resources/views/utilisateur/components/chart/` · 7 page · words: chart, evolution, sparkline, blade
+- `resources-feedback.md` — `resources/views/utilisateur/components/feedback/` · 3 page · words: alert, feedback, blade
+- `resources-input.md` — `resources/views/utilisateur/components/input/` · 8 page · words: input, blade, period, picker, segmented, select
+- `resources-navigation.md` — `resources/views/utilisateur/components/navigation/` · 2 page · words: navigation, topbar, blade
+- `resources-layouts-pages.md` — `resources/views/utilisateur/` · 4 page · words: blade, accueil, dashboard
+- `resources-ui.md` — `resources/views/utilisateur/ui/` · 29 page · words: text, animation, blade, microinteraction, title, reveal
 - `routes-tests.md` — `./` · 2 controller, 3 test, 16 endpoints · words: example, choix, dashboard, export, login
 
 ## Conventions (follow them for new files)
-- controller (6): `app/Http/Controllers/`, `routes/` · `.php`
-- page (7): `resources/views/**` (5 dirs) · `.php`
-- service (2): `app/Providers/`, `config/` · `.php`
+- controller (8): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
+- page (73): `resources/views/**` (17 dirs) · `.css`
+- service (9): `app/Services/Utilisateur/`, `app/Providers/` (+1 dirs) · `.php`
 - entity (4): `app/Models/` · `.php`
 - test (3): `tests/**` (3 dirs) · name `*Test.php`
 
@@ -37,8 +46,9 @@
 - app config: `config/app.php`, `config/auth.php`, `config/database.php`
 - database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +2
 - security / auth: `app/Http/Controllers/AuthController.php`, `config/auth.php`, `resources/views/auth/login.blade.php`
+- CI / deploy: `Dockerfile`, `docker-compose.dev.yaml`, `docker-compose.yaml`
 
 ## ⚠️ Big files — grep or read a line range, never the whole file
 - `resources/views/exports/index.blade.php` ~25.4k tokens
 - `resources/views/admin/users/index.blade.php` ~6.4k tokens
-- `app/Http/Controllers/ExportController.php` ~5.4k tokens
+- `app/Http/Controllers/ExportController.php` ~5.5k tokens

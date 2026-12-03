@@ -1,0 +1,43 @@
+/* Fond : halos flottants (aurora) + grille masquée + canvas de particules. */
+.u-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+.u-backdrop__particles { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.u-backdrop__blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: 0.4;
+    will-change: transform;
+}
+.u-backdrop__blob--1 {
+    width: 680px; height: 680px; top: -260px; left: -200px;
+    background: radial-gradient(circle, #93c5fd, transparent 70%);
+    animation: u-blob-1 19s ease-in-out infinite alternate;
+}
+.u-backdrop__blob--2 {
+    width: 620px; height: 620px; bottom: -240px; right: -200px;
+    background: radial-gradient(circle, #99f6e4, transparent 70%);
+    opacity: 0.3;
+    animation: u-blob-2 23s ease-in-out infinite alternate;
+}
+.u-backdrop__blob--3 {
+    width: 440px; height: 440px; top: 40%; left: 55%;
+    background: radial-gradient(circle, #c7d2fe, transparent 70%);
+    opacity: 0.26;
+    animation: u-blob-3 26s ease-in-out infinite alternate;
+}
+
+.u-backdrop__grid {
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(29, 78, 216, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(29, 78, 216, 0.05) 1px, transparent 1px);
+    background-size: 52px 52px;
+    -webkit-mask-image: radial-gradient(circle at 50% 30%, #000 30%, transparent 80%);
+    mask-image: radial-gradient(circle at 50% 30%, #000 30%, transparent 80%);
+}
+
+@keyframes u-blob-1 { to { transform: translate(150px, 120px) scale(1.16); } }
+@keyframes u-blob-2 { to { transform: translate(-140px, -110px) scale(1.14); } }
+@keyframes u-blob-3 { from { transform: translate(-50%, -50%) scale(0.95); } to { transform: translate(-30%, -65%) scale(1.2); } }

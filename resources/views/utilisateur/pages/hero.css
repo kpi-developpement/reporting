@@ -1,0 +1,7 @@
+/* En-tête des pages utilisateur (titre + sous-titre + badges). */
+.u-hero { margin: 0 var(--u-space-1) var(--u-space-8); }
+.u-hero--row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--u-space-5); flex-wrap: wrap; }
+.u-hero .u-kicker { margin-bottom: var(--u-space-3); }
+.u-hero__badges { display: flex; align-items: center; gap: var(--u-space-2); flex-wrap: wrap; margin-bottom: var(--u-space-3); }
+.u-hero__badges b { color: var(--u-ink-900); }
+.u-hero__sub { margin: 0; max-width: 620px; font-size: var(--u-text-md); color: var(--u-ink-500); }

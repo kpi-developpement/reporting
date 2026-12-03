@@ -6,11 +6,12 @@
 ```mermaid
 flowchart LR
   subgraph s0["./"]
-  m0["root<br/><small>6 files</small>"]
-  m10["routes…tests<br/><small>5 files · 16 endpoints</small>"]
+  m0["root<br/><small>9 files</small>"]
+  m4["docker…public<br/><small>3 files</small>"]
+  m19["routes…tests<br/><small>5 files · 16 endpoints</small>"]
   end
   subgraph s1["app/"]
-  m1["app<br/><small>10 files</small>"]
+  m1["app<br/><small>19 files</small>"]
   end
   subgraph s2["config/"]
   m2["config<br/><small>12 files</small>"]
@@ -19,14 +20,32 @@ flowchart LR
   m3["database<br/><small>9 files</small>"]
   end
   subgraph s4["resources/"]
-  m4["resources/css…js<br/><small>5 files</small>"]
-  m5["resources/views<br/><small>2 files</small>"]
-  m6["resources/admin<br/><small>1 files</small>"]
-  m7["resources/auth<br/><small>1 files</small>"]
-  m8["resources/exports<br/><small>2 files</small>"]
-  m9["resources/partials<br/><small>1 files</small>"]
+  m5["resources/css…js<br/><small>3 files</small>"]
+  m6["resources/views<br/><small>2 files</small>"]
+  m7["resources/admin<br/><small>1 files</small>"]
+  m8["resources/auth<br/><small>1 files</small>"]
+  m9["resources/exports<br/><small>2 files</small>"]
+  m10["resources/partials<br/><small>1 files</small>"]
+  m11["resources/utilisateur<br/><small>3 files</small>"]
+  m12["resources/card<br/><small>10 files</small>"]
+  m13["resources/chart<br/><small>7 files</small>"]
+  m14["resources/feedback<br/><small>3 files</small>"]
+  m15["resources/input<br/><small>8 files</small>"]
+  m16["resources/navigation<br/><small>2 files</small>"]
+  m17["resources/layouts…pages<br/><small>4 files</small>"]
+  m18["resources/ui<br/><small>29 files</small>"]
   end
+  m11 -->|5| m18
   m2 -->|4| m1
+  m19 -->|4| m1
   m3 -->|3| m1
-  m10 -->|3| m1
+  m13 -->|2| m18
+  m17 -->|2| m1
+  m16 -->|2| m1
+  m11 -->|2| m13
+  m11 -->|2| m15
+  m12 -->|1| m18
+  m13 -->|1| m15
+  m11 -->|1| m12
+  m11 -->|1| m14
 ```
