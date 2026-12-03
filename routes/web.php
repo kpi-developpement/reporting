@@ -1,0 +1,44 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ExportController;
+use App\Http\Controllers\AdminUserController;
+
+Route::get('/', function () {
+    return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
+});
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+});
+
+Route::middleware(['auth', 'access'])->group(function () {
+    Route::get('/dashboard', fn () => redirect()->route('exports.choix'))->name('dashboard');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    Route::get('/exports/choix', function () {
+        return view('exports-choix');
+    })->name('exports.choix');
+
+    // Les utilisateurs voient uniquement le dashboard (6 cartes + courbe).
+    Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');
+
+    // Administration des comptes : ADMIN uniquement.
+    Route::middleware('access:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/utilisateurs', [AdminUserController::class, 'index'])->name('users.index');
+        Route::post('/utilisateurs', [AdminUserController::class, 'store'])->name('users.store');
+        Route::put('/utilisateurs/{user}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::patch('/utilisateurs/{user}/toggle', [AdminUserController::class, 'toggle'])->name('users.toggle');
+        Route::patch('/utilisateurs/{user}/password', [AdminUserController::class, 'resetPassword'])->name('users.password');
+    });
+
+    // Actions sensibles et archives : ADMIN uniquement.
+    Route::middleware('access:admin')->group(function () {
+        Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
+        Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
+        Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
+        Route::get('/exports/{batch}/original', [ExportController::class, 'downloadOriginal'])->whereNumber('batch')->name('exports.original');
+    });
+});
