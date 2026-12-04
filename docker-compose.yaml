@@ -1,0 +1,44 @@
+# Reporting — démarrage : docker compose up --build -d
+#   Application (backend + pages) : http://localhost:2863
+# Mode développement avec rechargement à chaud du front : voir docker-compose.dev.yaml
+name: reporting
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    image: reporting-app:latest
+    container_name: reporting-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-2863}:2863"
+    environment:
+      APP_NAME: Reporting
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_URL: ${APP_URL:-http://localhost:2863}
+      APP_KEY: ${APP_KEY:-}
+      APP_LOCALE: fr
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/database/data/database.sqlite
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      LOG_CHANNEL: stderr
+      # Compte admin créé par : docker compose exec app php artisan db:seed --class=AdminUserSeeder
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - database:/var/www/html/database/data
+      - storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:2863/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  database:
+  storage:
