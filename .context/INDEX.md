@@ -4,22 +4,22 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Vite, Axios
-**Files mapped:** 192 — php 92, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
+**Files mapped:** 200 — php 100, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Vite, Axios · 192 files
+- `./` — Laravel 12, PHP, Vite, Axios · 200 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
 
 ## Modules (24) — open `.context/modules/<file>` only for the ones you need
 - `root.md` — `./` · 4 config
-- `app.md` — `app/` · 6 controller, 9 service, 4 entity, 1 config · words: user, export, access, accueil, dashboard, ensure
+- `app.md` — `app/` · 7 controller, 9 service, 5 entity, 1 config · words: user, export, access, accueil, dashboard, ensure
 - `config.md` — `config/` · 1 service, 9 config · words: bootstrap, auth, cache
-- `database.md` — `database/` · 1 hook/store · words: user, admin, cache, export
+- `database.md` — `database/` · 1 hook/store · words: user, suivi, mensuel, column, admin, cache
 - `docker-public.md` — `./` · 4 files
 - `resources-css-js.md` — `resources/` · 3 files · words: bootstrap
-- `resources-views.md` — `resources/views/` · 2 page · words: blade, choix, dashboard, export
+- `resources-views.md` — `resources/views/` · 3 page · words: blade, choix, dashboard, export, suivi
 - `resources-admin.md` — `resources/views/admin/` · 1 page · words: admin, blade, user
 - `resources-auth.md` — `resources/views/auth/` · 1 page · words: auth, blade, login
 - `resources-exports.md` — `resources/views/exports/` · 2 page · words: blade, export
@@ -36,24 +36,26 @@
 - `resources-microinteraction.md` — `resources/views/utilisateur/ui/microinteraction/` · 15 page · words: microinteraction, cursor, blade, dot, live, ripple
 - `resources-text.md` — `resources/views/utilisateur/ui/text/` · 15 page · words: text, blade, title, trend, badge, kicker
 - `resources-theme.md` — `resources/views/utilisateur/ui/theme/` · 2 page · words: theme
-- `routes-tests.md` — `./` · 2 controller, 3 test, 16 endpoints · words: example, choix, dashboard, export, login
+- `routes-tests.md` — `./` · 2 controller, 3 test, 18 endpoints · words: example, choix, dashboard, export, login, suivi
 
 ## Conventions (follow them for new files)
-- controller (8): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
-- page (129): `resources/views/**` (18 dirs) · `.css`
+- controller (9): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
+- page (130): `resources/views/**` (18 dirs) · `.css`
 - service (10): `app/Services/Utilisateur/`, `app/Providers/` (+1 dirs) · `.php`
-- entity (4): `app/Models/` · `.php`
+- entity (5): `app/Models/` · `.php`
 - test (3): `tests/**` (3 dirs) · name `*Test.php`
 
 ## 🔴 Red zones — ask the user before modifying
-- secrets / env: `.env.example`
-- app config: `config/app.php`, `config/auth.php`, `config/database.php`
-- database / migrations: `database/migrations/0001_01_01_000000_create_users_table.php`, `database/migrations/0001_01_01_000001_create_cache_table.php`, `database/migrations/0001_01_01_000002_create_jobs_table.php`, `database/migrations/2026_12_02_140820_create_export_tables.php`, `database/migrations/2026_12_02_141013_add_role_and_is_active_to_users_table.php`, `database/migrations/2026_12_02_150000_add_company_permissions_to_users_table.php` +3
-- security / auth: `app/Http/Controllers/AuthController.php`, `config/auth.php`, `resources/views/auth/login.blade.php`
-- CI / deploy: `Dockerfile`, `docker-compose.dev.yaml`, `docker-compose.yaml`
+- secrets / env: `.env.example`, `app/vendor/ezyang/htmlpurifier/library/HTMLPurifier/ConfigSchema/schema/URI.MungeSecretKey.txt`, `app/vendor/laravel/framework/src/Illuminate/Console/View/Components/Secret.php`, `app/vendor/laravel/serializable-closure/src/Exceptions/MissingSecretKeyException.php`
+- app config: `app/vendor/laravel/framework/config/app.php`, `app/vendor/laravel/framework/config/auth.php`, `app/vendor/laravel/framework/config/database.php`, `config/app.php`, `config/auth.php`, `config/database.php`
+- database / migrations: `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/BaseCommand.php`, `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/FreshCommand.php`, `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/InstallCommand.php`, `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/MigrateCommand.php`, `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/MigrateMakeCommand.php`, `app/vendor/laravel/framework/src/Illuminate/Database/Console/Migrations/RefreshCommand.php` +73
+- security / auth: `app/Http/Controllers/AuthController.php`, `app/vendor/laravel/framework/config/auth.php`, `app/vendor/laravel/framework/src/Illuminate/Auth/Access/AuthorizationException.php`, `app/vendor/laravel/framework/src/Illuminate/Auth/Access/Events/GateEvaluated.php`, `app/vendor/laravel/framework/src/Illuminate/Auth/Access/Gate.php`, `app/vendor/laravel/framework/src/Illuminate/Auth/Access/HandlesAuthorization.php` +86
+- payment: `app/vendor/fakerphp/faker/src/Faker/Provider/Payment.php`, `app/vendor/fakerphp/faker/src/Faker/Provider/ar_EG/Payment.php`, `app/vendor/fakerphp/faker/src/Faker/Provider/ar_SA/Payment.php`, `app/vendor/fakerphp/faker/src/Faker/Provider/at_AT/Payment.php`, `app/vendor/fakerphp/faker/src/Faker/Provider/bg_BG/Payment.php`, `app/vendor/fakerphp/faker/src/Faker/Provider/cs_CZ/Payment.php` +47
+- CI / deploy: `Dockerfile`, `app/vendor/laravel/sail/runtimes/8.0/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.1/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.2/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.3/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.4/Dockerfile` +3
 
 ## ⚠️ Big files — grep or read a line range, never the whole file
 - `resources/views/exports/index.blade.php` ~25.4k tokens
+- `resources/views/suivi.blade.php` ~11.6k tokens
 - `resources/views/utilisateur/components/chart/evolution-chart.js` ~7.9k tokens
 - `resources/views/admin/users/index.blade.php` ~6.4k tokens
 - `app/Http/Controllers/ExportController.php` ~5.7k tokens

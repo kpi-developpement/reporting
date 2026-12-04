@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\SuiviController;
+use App\Http\Controllers\Utilisateur\AccueilController;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -19,9 +20,8 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/dashboard', fn () => redirect()->route('exports.choix'))->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/exports/choix', function () {
-        return view('exports-choix');
-    })->name('exports.choix');
+    // Accueil : nouvelle interface pour les utilisateurs, ancienne vue pour l'admin.
+    Route::get('/exports/choix', AccueilController::class)->name('exports.choix');
 
     // Les utilisateurs voient uniquement le dashboard (6 cartes + courbe).
     Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Utilisateur\DashboardController as UserDashboardController;
 use App\Models\ExportBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,8 @@ class ExportController extends Controller
 
     private const SOCIETES = ['kyntus', 'tesseo'];
 
-    private const INSERT_CHUNK_SIZE = 100;
+    // Lignes par INSERT (5 colonnes/ligne → bien sous la limite de variables SQLite/MySQL).
+    private const INSERT_CHUNK_SIZE = 1000;
 
     private function requireAuthenticatedUser(): void
     {
@@ -76,6 +78,11 @@ class ExportController extends Controller
         $this->requireAuthenticatedUser();
 
         $societe = $this->getSociete($request);
+
+        // Utilisateurs (non-admin) : nouvelle interface dédiée, en lecture seule.
+        if (auth()->user()?->role !== 'admin') {
+            return app(UserDashboardController::class)->show($request, $societe);
+        }
 
         $allBatches = ExportBatch::query()
             ->where('societe', $societe)
@@ -139,13 +146,13 @@ class ExportController extends Controller
             'file' => [
                 'required',
                 'file',
-                'max:307200',
+                'max:2097152',
                 'extensions:csv,txt,xlsx,xls',
             ],
         ], [
             'societe.required' => 'Veuillez sélectionner une société.',
             'societe.in' => 'Société invalide.',
-            'file.max' => 'Le fichier ne doit pas dépasser 300 Mo.',
+            'file.max' => 'Le fichier ne doit pas dépasser 2 Go.',
             'file.extensions' => 'Formats acceptés : CSV, TXT, XLSX ou XLS.',
             'file.uploaded' => "Le fichier n'a pas pu être envoyé. Vérifiez les limites PHP du serveur.",
         ]);
@@ -200,6 +207,10 @@ class ExportController extends Controller
 
             $periodIndex = $this->findPeriodIndex($headers);
             $periods = [];
+
+            // Une seule transaction pour tout l'import : un seul commit disque au lieu
+            // d'un par paquet de lignes (très rapide sur SQLite). Les calculs ne changent pas.
+            DB::beginTransaction();
 
             $batch = ExportBatch::create([
                 'societe' => $societe,
@@ -300,6 +311,8 @@ class ExportController extends Controller
                     'materiel' => round($materiel, 2),
                 ]);
 
+            DB::commit();
+
             return redirect()
                 ->route('exports.index', ['societe' => $societe])
                 ->with(
@@ -310,6 +323,10 @@ class ExportController extends Controller
                 );
 
         } catch (Throwable $e) {
+
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
 
             try {
                 if ($batch) {

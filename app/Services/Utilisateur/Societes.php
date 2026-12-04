@@ -11,7 +11,7 @@ final class Societes
 {
     public const ALL = [
         'kyntus' => ['label' => 'Kyntus', 'icon' => 'fa-building'],
-        'tesseo' => ['label' => 'Tesseo', 'icon' => 'fa-city'],
+        'tesseo' => ['label' => 'Tisseo', 'icon' => 'fa-city'],
     ];
 
     public static function label(string $key): string

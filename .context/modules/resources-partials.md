@@ -4,13 +4,13 @@
 **Content:** 1 page · 1 files
 
 ## Files
-- `resources/views/partials/topbar.blade.php` · page · ~1.7k tok
+- `resources/views/partials/topbar.blade.php` · page · ~1.8k tok
 
 ## Code (signatures only: `{ … }` / `...` = body omitted — open the real file before editing)
 
 ### resources/views/partials/topbar.blade.php
 ```php
-{{-- Barre de navigation commune (Accueil, Kyntus, Tesseo, Utilisateurs). Usage : @include('partials.topbar') --}}
+{{-- Barre de navigation commune (Accueil, Kyntus, Tisseo, Utilisateurs). Usage : @include('partials.topbar') --}}
 @php
     $tbUser    = auth()->user();
     $tbIsAdmin = $tbUser && $tbUser->role === 'admin';
@@ -18,9 +18,13 @@
     $tbTesseo  = $tbIsAdmin || ($tbUser && ($tbUser->can_tesseo ?? false));
     $tbRole    = ['admin' => 'Administrateur', 'manager' => 'Manager'][$tbUser->role ?? ''] ?? 'Utilisateur';
 
+    $tbSoc = in_array(request('societe'), ['kyntus', 'tesseo'], true) ? request('societe') : ($tbKyntus ? 'kyntus' : 'tesseo');
+
     $tbActive = $active ?? null;
     if (!$tbActive) {
-        if (request()->routeIs('admin.users.*')) {
+        if (request()->routeIs('suivi.*')) {
+            $tbActive = 'suivi';
+        } elseif (request()->routeIs('admin.users.*')) {
             $tbActive = 'users';
         } elseif (request()->routeIs('exports.*')) {
             $tbActive = request('societe') === 'tesseo' ? 'tesseo' : (request('societe') === 'kyntus' ? 'kyntus' : null);
@@ -59,7 +63,7 @@
     @media(prefers-reduced-motion:reduce){.tb-bar{animation:none;opacity:1;transform:none}}
 </style>
 
-<div class="tb-shell">
+<div class="tb-shell" @isset($tbMax) style="max-width:{{ (int) $tbMax }}px" @endisset>
     <header class="tb-bar">
         <a class="tb-brand" href="{{ url('/') }}">
             <span class="tb-brand-ico"><i class="fa-solid fa-chart-column"></i></span>
@@ -75,7 +79,10 @@
                 <a href="{{ route('exports.index', ['societe' => 'kyntus']) }}" class="{{ $tbActive === 'kyntus' ? 'active' : '' }}"><i class="fa-solid fa-building"></i> Kyntus</a>
             @endif
             @if($tbTesseo)
-                <a href="{{ route('exports.index', ['societe' => 'tesseo']) }}" class="{{ $tbActive === 'tesseo' ? 'active' : '' }}"><i class="fa-solid fa-city"></i> Tesseo</a>
+                <a href="{{ route('exports.index', ['societe' => 'tesseo']) }}" class="{{ $tbActive === 'tesseo' ? 'active' : '' }}"><i class="fa-solid fa-city"></i> Tisseo</a>
+            @endif
+            @if($tbIsAdmin)
+                <a href="{{ route('suivi.index', ['societe' => $tbSoc]) }}" class="{{ $tbActive === 'suivi' ? 'active' : '' }}"><i class="fa-solid fa-table-list"></i> Suivi mensuel</a>
             @endif
             @if($tbIsAdmin)
                 <a href="{{ route('admin.users.index') }}" class="{{ $tbActive === 'users' ? 'active' : '' }}"><i class="fa-solid fa-users-gear"></i> Utilisateurs</a>

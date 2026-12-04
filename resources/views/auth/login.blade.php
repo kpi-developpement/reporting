@@ -39,12 +39,12 @@
                 <x-ui::text.page-title text="Vos exports, en un coup d'œil." />
                 <p class="u-band__sentence u-rise" style="--d: 260ms">
                     Totaux nets, écarts brut / net, évolution mois par mois et contrôle qualité de
-                    <b>Kyntus</b> et <b>Tesseo</b>, au même endroit.
+                    <b>Kyntus</b> et <b>Tisseo</b>, au même endroit.
                 </p>
 
                 <ul class="u-login__societes u-rise" style="--d: 340ms" aria-label="Sociétés">
                     <li class="is-kyntus"><i class="fa-solid fa-building" aria-hidden="true"></i> Kyntus</li>
-                    <li class="is-tesseo"><i class="fa-solid fa-city" aria-hidden="true"></i> Tesseo</li>
+                    <li class="is-tesseo"><i class="fa-solid fa-city" aria-hidden="true"></i> Tisseo</li>
                 </ul>
             </div>
 
