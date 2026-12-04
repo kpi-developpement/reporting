@@ -2,7 +2,7 @@
 # Module `config`
 **Path:** `bootstrap`, `config`
 **Content:** 1 service, 9 config · 12 files
-**Uses:** `app` (4)
+**Uses:** `app` (5)
 
 ## Files
 - `bootstrap/app.php` · other
@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'access' => \App\Http\Middleware\EnsureUserAccess::class,
+            'ionos.sync' => \App\Http\Middleware\SyncToIonos::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -695,6 +696,12 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    'ionos' => [
+        'url' => env('IONOS_SYNC_URL'),
+        'secret' => env('IONOS_SYNC_SECRET'),
+        'timeout' => (int) env('IONOS_SYNC_TIMEOUT', 30),
     ],
 
 ];

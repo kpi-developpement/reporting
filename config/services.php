@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    // Envoi des données vers l'espace utilisateur hébergé chez IONOS (POST {url}/api/sync).
+    // Vide = synchronisation désactivée. Le secret est le même que SYNC_SECRET côté IONOS.
+    'ionos' => [
+        'url' => env('IONOS_SYNC_URL'),
+        'secret' => env('IONOS_SYNC_SECRET'),
+        'timeout' => (int) env('IONOS_SYNC_TIMEOUT', 30),
+    ],
+
 ];

@@ -28,7 +28,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');
 
     // Administration des comptes : ADMIN uniquement.
-    Route::middleware('access:admin')->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware(['access:admin', 'ionos.sync'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/utilisateurs', [AdminUserController::class, 'index'])->name('users.index');
         Route::post('/utilisateurs', [AdminUserController::class, 'store'])->name('users.store');
         Route::put('/utilisateurs/{user}', [AdminUserController::class, 'update'])->name('users.update');
@@ -37,7 +37,8 @@ Route::middleware(['auth', 'access'])->group(function () {
     });
 
     // Actions sensibles et archives : ADMIN uniquement.
-    Route::middleware('access:admin')->group(function () {
+    // 'ionos.sync' : chaque modification (import, CQ / MT facturé) est envoyée vers IONOS.
+    Route::middleware(['access:admin', 'ionos.sync'])->group(function () {
         // Suivi mensuel (RACC / SAV / PRESTA / B2B) : ADMIN uniquement.
         Route::get('/suivi', [SuiviController::class, 'index'])->name('suivi.index');
         Route::post('/suivi', [SuiviController::class, 'save'])->name('suivi.save');

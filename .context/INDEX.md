@@ -4,17 +4,17 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Vite, Axios
-**Files mapped:** 200 — php 100, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
+**Files mapped:** 204 — php 104, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Vite, Axios · 200 files
+- `./` — Laravel 12, PHP, Vite, Axios · 204 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
 
 ## Modules (24) — open `.context/modules/<file>` only for the ones you need
 - `root.md` — `./` · 4 config
-- `app.md` — `app/` · 7 controller, 9 service, 5 entity, 1 config · words: user, export, access, accueil, dashboard, ensure
+- `app.md` — `app/` · 7 controller, 10 service, 5 entity, 2 config · words: user, export, access, iono, sync, accueil
 - `config.md` — `config/` · 1 service, 9 config · words: bootstrap, auth, cache
 - `database.md` — `database/` · 1 hook/store · words: user, suivi, mensuel, column, admin, cache
 - `docker-public.md` — `./` · 4 files
@@ -36,14 +36,14 @@
 - `resources-microinteraction.md` — `resources/views/utilisateur/ui/microinteraction/` · 15 page · words: microinteraction, cursor, blade, dot, live, ripple
 - `resources-text.md` — `resources/views/utilisateur/ui/text/` · 15 page · words: text, blade, title, trend, badge, kicker
 - `resources-theme.md` — `resources/views/utilisateur/ui/theme/` · 2 page · words: theme
-- `routes-tests.md` — `./` · 2 controller, 3 test, 18 endpoints · words: example, choix, dashboard, export, login, suivi
+- `routes-tests.md` — `./` · 2 controller, 4 test, 18 endpoints · words: example, feature, choix, console, dashboard, export
 
 ## Conventions (follow them for new files)
 - controller (9): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
 - page (130): `resources/views/**` (18 dirs) · `.css`
-- service (10): `app/Services/Utilisateur/`, `app/Providers/` (+1 dirs) · `.php`
+- service (11): `app/Services/Utilisateur/`, `app/Providers/` (+2 dirs) · `.php`
 - entity (5): `app/Models/` · `.php`
-- test (3): `tests/**` (3 dirs) · name `*Test.php`
+- test (4): `tests/Feature/`, `tests/` (+1 dirs) · name `*Test.php`
 
 ## 🔴 Red zones — ask the user before modifying
 - secrets / env: `.env.example`, `app/vendor/ezyang/htmlpurifier/library/HTMLPurifier/ConfigSchema/schema/URI.MungeSecretKey.txt`, `app/vendor/laravel/framework/src/Illuminate/Console/View/Components/Secret.php`, `app/vendor/laravel/serializable-closure/src/Exceptions/MissingSecretKeyException.php`

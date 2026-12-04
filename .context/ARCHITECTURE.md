@@ -8,10 +8,10 @@ flowchart LR
   subgraph s0["./"]
   m0["root<br/><small>9 files</small>"]
   m4["docker…public<br/><small>4 files</small>"]
-  m23["routes…tests<br/><small>5 files · 18 endpoints</small>"]
+  m23["routes…tests<br/><small>6 files · 18 endpoints</small>"]
   end
   subgraph s1["app/"]
-  m1["app<br/><small>22 files</small>"]
+  m1["app<br/><small>25 files</small>"]
   end
   subgraph s2["config/"]
   m2["config<br/><small>12 files</small>"]
@@ -39,11 +39,11 @@ flowchart LR
   m21["resources/text<br/><small>15 files</small>"]
   m22["resources/theme<br/><small>2 files</small>"]
   end
+  m23 -->|8| m1
   m12 -->|6| m21
   m11 -->|6| m13
+  m2 -->|5| m1
   m11 -->|5| m19
-  m23 -->|5| m1
-  m2 -->|4| m1
   m11 -->|4| m20
   m3 -->|3| m1
   m13 -->|3| m21
