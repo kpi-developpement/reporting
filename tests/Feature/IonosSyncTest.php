@@ -74,6 +74,32 @@ class IonosSyncTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_suivi_validations_are_parsed_and_computed(): void
+    {
+        $this->admin();
+        $rows = [
+            ['kyntus', 'RACC', 11, '1 003 545,80', '802 836,64', '104 522,11', null, null],
+            ['tisseo', 'B2B RACC', 3, '500,00', null, null, '300', 'Attente'],
+            ['kyntus', 'PRESTA', 3, '10', '10', '10', null, null],
+        ];
+        foreach ($rows as [$soc, $type, $m, $att, $mf, $dv, $lie, $wsf]) {
+            \DB::table('suivi_mensuels')->insert([
+                'societe' => $soc, 'type' => $type, 'annee' => 2026, 'mois' => $m, 'mt_attachement' => $att,
+                'montant_facture' => $mf, 'delta_vf' => $dv, 'delta_lie' => $lie, 'delta_wsf' => $wsf,
+            ]);
+        }
+
+        $out = collect(app(IonosSync::class)->suiviValidations())->keyBy('type');
+
+        $this->assertCount(2, $out); // PRESTA n'a pas de MT validé VF
+        $this->assertSame(907358.75, $out['RACC']['mt_valide_vf']);
+        $this->assertSame(1003545.8, $out['RACC']['mt_attachement']);
+        $this->assertSame('Clos', $out['RACC']['etat']);
+        $this->assertSame('tesseo', $out['B2B RACC']['societe']);
+        $this->assertSame(300.0, $out['B2B RACC']['mt_valide_vf']); // « Attente » = texte → compte pour vide
+        $this->assertSame('Clos', $out['B2B RACC']['etat']);
+    }
+
     public function test_disabled_when_not_configured(): void
     {
         config(['services.ionos.url' => null]);

@@ -4,17 +4,17 @@
 
 **About:** Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 **Stack:** Laravel 12, PHP, Vite, Axios
-**Files mapped:** 204 — php 104, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
+**Files mapped:** 205 — php 105, css 53, js 35, bash 2, md 2, json 2, yaml 2, dockerfile 1
 
 ## Apps
-- `./` — Laravel 12, PHP, Vite, Axios · 204 files
+- `./` — Laravel 12, PHP, Vite, Axios · 205 files
 
 ## Commands
 - `./`: `npm run dev` · `npm run build` · run `php artisan serve` · test `php artisan test`
 
 ## Modules (24) — open `.context/modules/<file>` only for the ones you need
 - `root.md` — `./` · 4 config
-- `app.md` — `app/` · 7 controller, 10 service, 5 entity, 2 config · words: user, export, access, iono, sync, accueil
+- `app.md` — `app/` · 8 controller, 10 service, 5 entity, 2 config · words: user, export, access, iono, suivi, sync
 - `config.md` — `config/` · 1 service, 9 config · words: bootstrap, auth, cache
 - `database.md` — `database/` · 1 hook/store · words: user, suivi, mensuel, column, admin, cache
 - `docker-public.md` — `./` · 4 files
@@ -36,10 +36,10 @@
 - `resources-microinteraction.md` — `resources/views/utilisateur/ui/microinteraction/` · 15 page · words: microinteraction, cursor, blade, dot, live, ripple
 - `resources-text.md` — `resources/views/utilisateur/ui/text/` · 15 page · words: text, blade, title, trend, badge, kicker
 - `resources-theme.md` — `resources/views/utilisateur/ui/theme/` · 2 page · words: theme
-- `routes-tests.md` — `./` · 2 controller, 4 test, 18 endpoints · words: example, feature, choix, console, dashboard, export
+- `routes-tests.md` — `./` · 2 controller, 4 test, 20 endpoints · words: example, feature, choix, console, dashboard, export
 
 ## Conventions (follow them for new files)
-- controller (9): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
+- controller (10): `app/Http/Controllers/`, `app/Http/Controllers/Utilisateur/` (+1 dirs) · name `*Controller.php`
 - page (130): `resources/views/**` (18 dirs) · `.css`
 - service (11): `app/Services/Utilisateur/`, `app/Providers/` (+2 dirs) · `.php`
 - entity (5): `app/Models/` · `.php`
@@ -54,8 +54,9 @@
 - CI / deploy: `Dockerfile`, `app/vendor/laravel/sail/runtimes/8.0/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.1/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.2/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.3/Dockerfile`, `app/vendor/laravel/sail/runtimes/8.4/Dockerfile` +3
 
 ## ⚠️ Big files — grep or read a line range, never the whole file
-- `resources/views/exports/index.blade.php` ~25.4k tokens
-- `resources/views/suivi.blade.php` ~11.6k tokens
+- `resources/views/exports/index.blade.php` ~28.3k tokens
+- `resources/views/suivi.blade.php` ~18.3k tokens
 - `resources/views/utilisateur/components/chart/evolution-chart.js` ~7.9k tokens
+- `app/Http/Controllers/ExportController.php` ~7.4k tokens
+- `app/Http/Controllers/SuiviController.php` ~7.1k tokens
 - `resources/views/admin/users/index.blade.php` ~6.4k tokens
-- `app/Http/Controllers/ExportController.php` ~5.7k tokens

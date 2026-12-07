@@ -33,9 +33,10 @@ class IonosSyncCommand extends Command
         }
 
         $this->info(sprintf(
-            'IONOS à jour : %d export(s), %d compte(s).',
+            'IONOS à jour : %d export(s), %d compte(s), %d mois de suivi.',
             $result['export_batches'] ?? 0,
             $result['users'] ?? 0,
+            $result['suivi_validations'] ?? 0,
         ));
 
         return self::SUCCESS;

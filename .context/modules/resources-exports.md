@@ -4,7 +4,7 @@
 **Content:** 2 page · 2 files
 
 ## Files
-- `resources/views/exports/index.blade.php` · page · ~25.4k tok
+- `resources/views/exports/index.blade.php` · page · ~28.3k tok
 - `resources/views/exports/show.blade.php` · page · ~3.9k tok
 
 ## Code (signatures only: `{ … }` / `...` = body omitted — open the real file before editing)

@@ -5,6 +5,7 @@ namespace App\Services\Ionos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Throwable;
@@ -27,6 +28,11 @@ class IonosSync
         'id', 'name', 'email', 'password', 'role', 'is_active', 'can_kyntus', 'can_tesseo',
         'created_at', 'updated_at',
     ];
+
+    /** Types du suivi mensuel qui ont un « MT validé VF » (PRESTA n'en a pas). */
+    private const SUIVI_TYPES = ['RACC', 'SAV', 'B2B RACC', 'B2B SAV'];
+
+    private const SUIVI_B2B = ['B2B RACC', 'B2B SAV'];
 
     private static bool $scheduled = false;
 
@@ -90,7 +96,76 @@ class IonosSync
 
                     return $row;
                 })->all(),
+            'suivi_validations' => $this->suiviValidations(),
         ];
+    }
+
+    /**
+     * Suivi mensuel → une ligne par société / type / mois avec les montants déjà convertis en
+     * nombres et le « MT validé VF » calculé comme dans la page Suivi :
+     *   RACC / SAV         : Montant facturé + DELTA VF
+     *   B2B RACC / B2B SAV : DELTA LIE + DELTA WSF
+     * Les champs du suivi sont du texte libre (« 1 003 545,80 », « Clos »…) : un texte non
+     * numérique compte pour vide.
+     */
+    public function suiviValidations(): array
+    {
+        if (! Schema::hasTable('suivi_mensuels')) {
+            return [];
+        }
+
+        return DB::table('suivi_mensuels')->orderBy('id')->get()
+            ->map(function ($r) {
+                $type = strtoupper(trim((string) $r->type));
+                if (! in_array($type, self::SUIVI_TYPES, true)) {
+                    return null;
+                }
+                $societe = strtolower(trim((string) $r->societe)) === 'kyntus' ? 'kyntus' : 'tesseo';
+                $isB2b = in_array($type, self::SUIVI_B2B, true);
+
+                $att = self::number($r->mt_attachement ?? null);
+                $mf = self::number($r->montant_facture ?? null);
+                $dv = self::number($r->delta_vf ?? null);
+                $lie = self::number($r->delta_lie ?? null);
+                $wsf = self::number($r->delta_wsf ?? null);
+                [$a, $b] = $isB2b ? [$lie, $wsf] : [$mf, $dv];
+                [$rawA, $rawB] = $isB2b
+                    ? [$r->delta_lie ?? null, $r->delta_wsf ?? null]
+                    : [$r->montant_facture ?? null, $r->delta_vf ?? null];
+
+                $filledA = trim((string) $rawA) !== '';
+                $filledB = trim((string) $rawB) !== '';
+
+                return [
+                    'id' => (int) $r->id,
+                    'societe' => $societe,
+                    'type' => $type,
+                    'annee' => (int) $r->annee,
+                    'mois' => (int) $r->mois,
+                    'mt_attachement' => $att,
+                    'montant_facture' => $mf,
+                    'delta_vf' => $dv,
+                    'delta_lie' => $lie,
+                    'delta_wsf' => $wsf,
+                    'mt_valide_vf' => ($a === null && $b === null) ? null : round(($a ?? 0) + ($b ?? 0), 2),
+                    'etat' => ($filledA && $filledB) ? 'Clos' : (($filledA || $filledB) ? 'En cours' : null),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /** « 1 003 545,80 € » → 1003545.8 ; texte libre ou vide → null. */
+    private static function number(mixed $value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+        $clean = str_replace([' ', "\xc2\xa0", "\xe2\x80\xaf", '€'], '', (string) $value);
+        $clean = str_replace(',', '.', $clean);
+
+        return ($clean !== '' && is_numeric($clean)) ? round((float) $clean, 2) : null;
     }
 
     /**

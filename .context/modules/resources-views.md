@@ -6,7 +6,7 @@
 ## Files
 - `resources/views/dashboard.blade.php` · page
 - `resources/views/exports-choix.blade.php` · page · ~4.6k tok
-- `resources/views/suivi.blade.php` · page · ~11.6k tok
+- `resources/views/suivi.blade.php` · page · ~18.3k tok
 
 ## Code (signatures only: `{ … }` / `...` = body omitted — open the real file before editing)
 
