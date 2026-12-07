@@ -14,7 +14,7 @@ class IonosSyncCommand extends Command
 {
     protected $signature = 'ionos:sync';
 
-    protected $description = 'Envoie les totaux des exports et les comptes vers l’espace utilisateur IONOS';
+    protected $description = 'Envoie les données de l’espace utilisateur (comptes, totaux, suivi) vers IONOS';
 
     public function handle(IonosSync $sync): int
     {
@@ -33,10 +33,11 @@ class IonosSyncCommand extends Command
         }
 
         $this->info(sprintf(
-            'IONOS à jour : %d export(s), %d compte(s), %d mois de suivi.',
-            $result['export_batches'] ?? 0,
-            $result['users'] ?? 0,
-            $result['suivi_validations'] ?? 0,
+            'IONOS à jour : %d compte(s), %d import(s), %d mois d’exports, %d mois de suivi.',
+            $result['compte'] ?? 0,
+            $result['import'] ?? 0,
+            $result['mois'] ?? 0,
+            $result['suivi'] ?? 0,
         ));
 
         return self::SUCCESS;

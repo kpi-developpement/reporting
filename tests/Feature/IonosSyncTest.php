@@ -21,7 +21,7 @@ class IonosSyncTest extends TestCase
     {
         parent::setUp();
         config(['services.ionos.url' => 'https://ionos.test', 'services.ionos.secret' => self::SECRET]);
-        Http::fake(['ionos.test/*' => Http::response(['ok' => true, 'export_batches' => 1, 'users' => 1])]);
+        Http::fake(['ionos.test/*' => Http::response(['ok' => true, 'compte' => 1, 'import' => 1])]);
     }
 
     private function admin(): User
@@ -52,12 +52,20 @@ class IonosSyncTest extends TestCase
             $data = json_decode($body, true);
             $expected = hash_hmac('sha256', $request->header('X-Sync-Timestamp')[0].'.'.$body, self::SECRET);
 
-            return $request->url() === 'https://ionos.test/api/sync'
+            $byKind = collect($data['rows'])->groupBy('kind');
+            $compte = $byKind['compte'][0];
+            $mois = $byKind['mois']->firstWhere(fn ($r) => $r['type'] === 'RACC' && $r['mois'] === 11);
+
+            return $request->url() === 'https://ionos.test/sync.php'
                 && hash_equals($expected, $request->header('X-Sync-Signature')[0])
-                && count($data['export_batches']) === 1
-                && ! array_key_exists('stored_path', $data['export_batches'][0])
-                && ! array_key_exists('export_rows', $data)
-                && str_starts_with($data['users'][0]['password'], '$2y$');
+                && count($byKind['import']) === 1
+                && $byKind['qualite'][0]['net'] === 100.0
+                && $mois['net'] === 100.0 && $mois['brut'] === 120.0
+                && $byKind['mois']->count() === 36 // 3 types × 12 mois × 1 année
+                && ! str_contains($body, 'secret.csv')
+                && ! array_key_exists('password', $compte)
+                && str_starts_with($compte['mot_de_passe'], '$2y$')
+                && $compte['actif'] === true;
         });
     }
 

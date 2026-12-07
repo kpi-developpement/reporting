@@ -2,6 +2,10 @@
 
 namespace App\Services\Ionos;
 
+use App\Models\ExportBatch;
+use App\Services\Utilisateur\ChartDataBuilder;
+use App\Services\Utilisateur\DashboardService;
+use App\Services\Utilisateur\Societes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -11,24 +15,20 @@ use Symfony\Component\Process\PhpExecutableFinder;
 use Throwable;
 
 /**
- * Envoie l'état complet des tables export_batches (totaux) et users vers l'espace
- * utilisateur hébergé chez IONOS. IONOS en fait une copie exacte (ajouts, modifications,
- * suppressions). Les lignes détaillées (export_rows) et les fichiers ne partent jamais.
+ * Envoie vers l'espace utilisateur hébergé chez IONOS (PHP natif, table unique
+ * `reporting_data`) toutes les données qu'il affiche, déjà calculées :
+ *   compte  : comptes de connexion (mot de passe déjà hashé bcrypt)
+ *   import  : un import (société, type, date) → compteurs, « mis à jour le »
+ *   mois    : total net / brut par société / type / mois (mêmes calculs que le dashboard)
+ *   qualite : dernier import de chaque type (total, matériel, CQ, MT facturé)
+ *   suivi   : MT validé VF du suivi mensuel
+ * IONOS remplace sa table par cet envoi (copie exacte). Les lignes détaillées (export_rows)
+ * et les fichiers ne partent jamais.
  *
- * La requête est signée : X-Sync-Signature = HMAC-SHA256("{timestamp}.{corps}", secret).
+ * Requête signée : X-Sync-Signature = HMAC-SHA256("{timestamp}.{corps}", secret).
  */
 class IonosSync
 {
-    private const BATCH_COLUMNS = [
-        'id', 'societe', 'type', 'original_filename', 'row_count', 'total', 'total_brut',
-        'materiel', 'cq', 'mt_facture', 'period_totals', 'created_at', 'updated_at',
-    ];
-
-    private const USER_COLUMNS = [
-        'id', 'name', 'email', 'password', 'role', 'is_active', 'can_kyntus', 'can_tesseo',
-        'created_at', 'updated_at',
-    ];
-
     /** Types du suivi mensuel qui ont un « MT validé VF » (PRESTA n'en a pas). */
     private const SUIVI_TYPES = ['RACC', 'SAV', 'B2B RACC', 'B2B SAV'];
 
@@ -81,23 +81,76 @@ class IonosSync
         return $code === 0;
     }
 
-    /** Données envoyées (sans export_rows, sans chemin de fichier). */
+    /** Données envoyées : {"rows": [...]} — une ligne par donnée affichée. */
     public function payload(): array
     {
-        return [
-            'export_batches' => DB::table('export_batches')->orderBy('id')->get(self::BATCH_COLUMNS)
-                ->map(fn ($row) => (array) $row)->all(),
-            'users' => DB::table('users')->orderBy('id')->get(self::USER_COLUMNS)
-                ->map(function ($row) {
-                    $row = (array) $row;
-                    foreach (['is_active', 'can_kyntus', 'can_tesseo'] as $flag) {
-                        $row[$flag] = (bool) $row[$flag];
-                    }
+        return ['rows' => array_merge($this->comptes(), $this->exports(), $this->suivi())];
+    }
 
-                    return $row;
-                })->all(),
-            'suivi_validations' => $this->suiviValidations(),
-        ];
+    private function comptes(): array
+    {
+        return DB::table('users')->orderBy('id')->get()
+            ->map(fn ($u) => [
+                'kind' => 'compte',
+                'email' => strtolower(trim((string) $u->email)),
+                'nom' => $u->name,
+                'mot_de_passe' => $u->password,
+                'role' => $u->role,
+                'actif' => (bool) $u->is_active,
+                'acces_kyntus' => (bool) $u->can_kyntus,
+                'acces_tesseo' => (bool) $u->can_tesseo,
+            ])->all();
+    }
+
+    /** Imports, totaux mensuels et contrôle qualité, calculés comme le dashboard utilisateur. */
+    private function exports(): array
+    {
+        $rows = [];
+        foreach (array_keys(Societes::ALL) as $societe) {
+            $batches = ExportBatch::query()
+                ->where('societe', $societe)
+                ->orderByDesc('created_at')
+                ->get(['id', 'societe', 'type', 'original_filename', 'total', 'total_brut',
+                    'materiel', 'cq', 'mt_facture', 'period_totals', 'created_at']);
+            if ($batches->isEmpty()) {
+                continue;
+            }
+
+            foreach ($batches as $b) {
+                $rows[] = ['kind' => 'import', 'societe' => $societe, 'type' => $b->type,
+                    'date_import' => $b->created_at?->format('Y-m-d H:i:s')];
+            }
+
+            foreach (app(ChartDataBuilder::class)->build($batches, DashboardService::TYPES) as $year => $byType) {
+                foreach ($byType as $type => $series) {
+                    for ($m = 0; $m < 12; $m++) {
+                        $rows[] = ['kind' => 'mois', 'societe' => $societe, 'type' => $type, 'annee' => (int) $year,
+                            'mois' => $m + 1, 'net' => (float) $series['total'][$m], 'brut' => (float) $series['brut'][$m]];
+                    }
+                }
+            }
+
+            foreach ($batches->unique('type') as $b) {
+                if (in_array($b->type, DashboardService::TYPES, true)) {
+                    $rows[] = ['kind' => 'qualite', 'societe' => $societe, 'type' => $b->type,
+                        'net' => (float) $b->total, 'materiel' => $b->materiel !== null ? (float) $b->materiel : null,
+                        'cq' => $b->cq !== null ? (float) $b->cq : null,
+                        'mt_facture' => $b->mt_facture !== null ? (float) $b->mt_facture : null,
+                        'date_import' => $b->created_at?->format('Y-m-d H:i:s')];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    private function suivi(): array
+    {
+        return array_map(function ($r) {
+            unset($r['id']);
+
+            return ['kind' => 'suivi'] + $r;
+        }, $this->suiviValidations());
     }
 
     /**
@@ -182,7 +235,7 @@ class IonosSync
         $body = json_encode($this->payload(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
         $timestamp = (string) time();
         $signature = hash_hmac('sha256', $timestamp.'.'.$body, (string) config('services.ionos.secret'));
-        $url = rtrim((string) config('services.ionos.url'), '/').'/api/sync';
+        $url = rtrim((string) config('services.ionos.url'), '/').'/sync.php';
 
         try {
             $response = Http::connectTimeout(10)

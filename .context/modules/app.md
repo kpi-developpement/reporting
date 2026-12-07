@@ -31,7 +31,7 @@
 - `app/Models/SuiviMensuel.php` · entity · SuiviMensuel
 - `app/Models/User.php` · entity · User
 - `app/Providers/AppServiceProvider.php` · service
-- `app/Services/Ionos/IonosSync.php` · service · ~2.3k tok
+- `app/Services/Ionos/IonosSync.php` · service · ~3.0k tok
 - `app/Services/Utilisateur/AccueilService.php` · service
 - `app/Services/Utilisateur/ChartDataBuilder.php` · service
 - `app/Services/Utilisateur/DashboardService.php` · service
@@ -201,61 +201,6 @@ class AppServiceProvider extends ServiceProvider
     { … }
 
     public function boot(): void
-    { … }
-}
-```
-
-### app/Services/Ionos/IonosSync.php · signatures only
-```php
-<?php
-
-namespace App\Services\Ionos;
-
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
-use RuntimeException;
-use Symfony\Component\Process\PhpExecutableFinder;
-use Throwable;
-
-class IonosSync
-{
-    private const BATCH_COLUMNS = [
-        'id', 'societe', 'type', 'original_filename', 'row_count', 'total', 'total_brut',
-        'materiel', 'cq', 'mt_facture', 'period_totals', 'created_at', 'updated_at',
-    ];
-
-    private const USER_COLUMNS = [
-        'id', 'name', 'email', 'password', 'role', 'is_active', 'can_kyntus', 'can_tesseo',
-        'created_at', 'updated_at',
-    ];
-
-    private const SUIVI_TYPES = ['RACC', 'SAV', 'B2B RACC', 'B2B SAV'];
-
-    private const SUIVI_B2B = ['B2B RACC', 'B2B SAV'];
-
-    private static bool $scheduled = false;
-
-    public static function enabled(): bool
-    { … }
-
-    public static function afterResponse(): void
-    { … }
-
-    private static function spawn(): bool
-    { … }
-
-    public function payload(): array
-    { … }
-
-    public function suiviValidations(): array
-    { … }
-
-    private static function number(mixed $value): ?float
-    { … }
-
-    public function push(): array
     { … }
 }
 ```
@@ -445,4 +390,4 @@ final class UserAccess
 }
 ```
 
-_10 files not shown here (token budget): open them from the list above._
+_11 files not shown here (token budget): open them from the list above._
