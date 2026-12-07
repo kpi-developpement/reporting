@@ -19,7 +19,7 @@ class ExportController extends Controller
     private const SOCIETES = ['kyntus', 'tesseo'];
 
     // Lignes par INSERT (5 colonnes/ligne → bien sous la limite de variables SQLite/MySQL).
-    private const INSERT_CHUNK_SIZE = 1000;
+    private const INSERT_CHUNK_SIZE = 200;
 
     private function requireAuthenticatedUser(): void
     {
@@ -101,6 +101,20 @@ class ExportController extends Controller
                 'period_totals',
                 'created_at',
             ]);
+
+        // Anciens imports RACC : calcule une seule fois le matériel par période (puis enregistré en base).
+        foreach ($allBatches as $b) {
+            if ($b->type !== 'RACC') {
+                continue;
+            }
+
+            $pt = is_array($b->period_totals) ? $b->period_totals : json_decode((string) $b->period_totals, true);
+            $firstPeriod = is_array($pt) && ! empty($pt) ? reset($pt) : null;
+
+            if (is_array($firstPeriod) && ! array_key_exists('materiel', $firstPeriod)) {
+                $b->setAttribute('period_totals', $this->backfillPeriodMateriel((int) $b->id, $pt));
+            }
+        }
 
         $latest = $allBatches
             ->unique('type')
@@ -221,6 +235,8 @@ class ExportController extends Controller
                 'row_count' => 0,
                 'total' => 0,
                 'total_brut' => 0,
+                'cq' => null,
+                'mt_facture' => null,
             ]);
 
             $total = 0.0;
@@ -261,6 +277,10 @@ class ExportController extends Controller
 
                         $periods[$p]['total_brut'] =
                             ($periods[$p]['total_brut'] ?? 0) + $rowBrut;
+
+                        $periods[$p]['materiel'] =
+                            ($periods[$p]['materiel'] ?? 0) +
+                            ($materielIndex !== null ? $this->number($values[$materielIndex] ?? 0) : 0);
                     }
                 }
 
@@ -301,6 +321,9 @@ class ExportController extends Controller
                 $periods[$k] = [
                     'total' => round($v['total'], 2),
                     'total_brut' => round($v['total_brut'], 2),
+                    'materiel' => round($v['materiel'] ?? 0, 2),
+                    'cq' => null,
+                    'mt_facture' => null,
                 ];
             }
 
@@ -324,8 +347,15 @@ class ExportController extends Controller
 
         } catch (Throwable $e) {
 
+            // Si la connexion est perdue (ex. paquet trop gros), rollBack() lève elle-même une
+            // exception : on l'attrape pour afficher la vraie cause au lieu d'une page 500.
             while (DB::transactionLevel() > 0) {
-                DB::rollBack();
+                try {
+                    DB::rollBack();
+                } catch (Throwable $rollbackError) {
+                    report($rollbackError);
+                    break;
+                }
             }
 
             try {
@@ -357,7 +387,7 @@ class ExportController extends Controller
     }
 
     /**
-     * Enregistrer CQ et montant facturé.
+     * Enregistrer CQ et montant facturé uniquement pour la période sélectionnée.
      */
     public function saveCalc(Request $request, ExportBatch $batch)
     {
@@ -376,36 +406,123 @@ class ExportController extends Controller
 
         $data = $request->validate([
             'cq' => [
-                $batch->type === 'PRESTA' ? 'nullable' : 'required',
+                'nullable',
                 'regex:/^\d{1,3}([.,]\d{1,2})?$/'
             ],
             'mt_facture' => [
                 'nullable',
                 'regex:/^\d{1,13}([.,]\d{1,2})?$/'
             ],
+            'period_key' => [
+                'nullable',
+                'string',
+                'max:20',
+            ],
         ], [
-            'cq.required' => 'Le CQ est obligatoire (ex. 105).',
             'cq.regex' => 'Le CQ doit être un pourcentage valide (ex. 105 ou 102,5).',
             'mt_facture.regex' => 'Le montant facturé doit être un nombre positif (ex. 650000 ou 650000,50).',
         ]);
 
-        $update = [
-            'mt_facture' => ($data['mt_facture'] ?? '') === ''
-                ? null
-                : (float) str_replace(',', '.', $data['mt_facture']),
-        ];
+        $cqVal = ($data['cq'] ?? '') === ''
+            ? null
+            : (float) str_replace(',', '.', $data['cq']);
 
-        if ($batch->type !== 'PRESTA') {
-            $update['cq'] = (float) str_replace(',', '.', $data['cq']);
+        if ($batch->type === 'PRESTA') {
+            $cqVal = null;
         }
 
-        DB::table('export_batches')
-            ->where('id', $batch->id)
-            ->where('societe', $batch->societe)
-            ->update($update);
+        $mtFacVal = ($data['mt_facture'] ?? '') === ''
+            ? null
+            : (float) str_replace(',', '.', $data['mt_facture']);
+
+        $periodKey = trim((string) ($data['period_key'] ?? ''));
+
+        $pt = is_array($batch->period_totals)
+            ? $batch->period_totals
+            : json_decode((string) $batch->period_totals, true);
+
+        if (!is_array($pt)) {
+            $pt = [];
+        }
+
+        $update = [];
+
+        if (preg_match('/^M-(20\d{2})-(\d{1,2})$/', $periodKey, $pm)) {
+            $targetYr = (int) $pm[1];
+            $targetMo = (int) $pm[2];
+            $batchYear = $batch->created_at ? (int) $batch->created_at->format('Y') : (int) date('Y');
+
+            if (!empty($pt)) {
+                $matchedKey = null;
+
+                foreach ($pt as $k => $v) {
+                    $kStr = trim((string) $k);
+                    $yr = $batchYear;
+                    $mo = null;
+
+                    if (preg_match('/(20\d{2})[-_\/\s]+M?[-_]?(\d{1,2})\b/i', $kStr, $m)) {
+                        $yr = (int) $m[1];
+                        $mo = (int) $m[2];
+                    } elseif (preg_match('/\b(\d{1,2})[-_\/\s]+(20\d{2})\b/', $kStr, $m)) {
+                        $mo = (int) $m[1];
+                        $yr = (int) $m[2];
+                    } elseif (preg_match('/M[-_\s]?(\d{1,2})\b/i', $kStr, $m)) {
+                        $mo = (int) $m[1];
+                    }
+
+                    if ($yr === $targetYr && $mo === $targetMo) {
+                        $matchedKey = $k;
+                        break;
+                    }
+                }
+
+                if ($matchedKey === null) {
+                    $matchedKey = sprintf('%04d-M%02d', $targetYr, $targetMo);
+                    $pt[$matchedKey] = [
+                        'total' => 0,
+                        'total_brut' => 0,
+                        'materiel' => 0,
+                    ];
+                }
+
+                $pt[$matchedKey]['cq'] = $cqVal;
+                $pt[$matchedKey]['mt_facture'] = $mtFacVal;
+
+                $update['period_totals'] = json_encode($pt);
+            } else {
+                // Fichier importé sans colonne PERIODE (un seul mois dans le batch).
+                $update['cq'] = $cqVal;
+                $update['mt_facture'] = $mtFacVal;
+            }
+        } elseif (preg_match('/^Y-(20\d{2})$/', $periodKey)) {
+            $existingY = is_array($pt[$periodKey] ?? null) ? $pt[$periodKey] : [];
+            $pt[$periodKey] = [
+                'total' => (float) ($existingY['total'] ?? 0),
+                'total_brut' => (float) ($existingY['total_brut'] ?? 0),
+                'materiel' => (float) ($existingY['materiel'] ?? 0),
+                'cq' => $cqVal,
+                'mt_facture' => $mtFacVal,
+            ];
+            $update['period_totals'] = json_encode($pt);
+        } else {
+            $update['cq'] = $cqVal;
+            $update['mt_facture'] = $mtFacVal;
+        }
+
+        if (!empty($update)) {
+            DB::table('export_batches')
+                ->where('id', $batch->id)
+                ->where('societe', $batch->societe)
+                ->update($update);
+        }
+
+        $redirectParams = ['societe' => $batch->societe];
+        if ($periodKey !== '') {
+            $redirectParams['period'] = $periodKey;
+        }
 
         return redirect()
-            ->route('exports.index', ['societe' => $batch->societe])
+            ->route('exports.index', $redirectParams)
             ->with('success', "Calcul {$batch->type} enregistré.");
     }
 
@@ -443,6 +560,58 @@ class ExportController extends Controller
             ->update(['materiel' => $sum]);
 
         return $sum;
+    }
+
+    /**
+     * Matériel par période pour les anciens exports RACC (period_totals sans « materiel »).
+     */
+    private function backfillPeriodMateriel(int $batchId, array $periods): array
+    {
+        set_time_limit(0);
+
+        $sums = [];
+
+        DB::table('export_rows')
+            ->where('export_batch_id', $batchId)
+            ->orderBy('id')
+            ->chunk(1000, function ($rows) use (&$sums) {
+                foreach ($rows as $row) {
+                    $data = json_decode($row->data, true);
+
+                    if (! is_array($data)) {
+                        continue;
+                    }
+
+                    $period = null;
+                    $mat = 0.0;
+
+                    foreach ($data as $k => $v) {
+                        $h = str_replace(['é', 'è'], 'e', strtolower(trim((string) $k)));
+
+                        if ($period === null && in_array($h, ['periode', 'period'], true)) {
+                            $period = trim((string) $v);
+                        } elseif (strtoupper(trim((string) $k)) === 'MATERIEL') {
+                            $mat = $this->number($v);
+                        }
+                    }
+
+                    if ($period !== null && $period !== '') {
+                        $sums[$period] = ($sums[$period] ?? 0) + $mat;
+                    }
+                }
+            });
+
+        foreach ($periods as $k => $v) {
+            if (is_array($v)) {
+                $periods[$k]['materiel'] = round($sums[$k] ?? 0, 2);
+            }
+        }
+
+        DB::table('export_batches')
+            ->where('id', $batchId)
+            ->update(['period_totals' => json_encode($periods)]);
+
+        return $periods;
     }
 
     /**

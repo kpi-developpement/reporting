@@ -6,6 +6,7 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\SuiviController;
 use App\Http\Controllers\Utilisateur\AccueilController;
+use App\Http\Controllers\SuiviSearchController;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -40,9 +41,12 @@ Route::middleware(['auth', 'access'])->group(function () {
         // Suivi mensuel (RACC / SAV / PRESTA / B2B) : ADMIN uniquement.
         Route::get('/suivi', [SuiviController::class, 'index'])->name('suivi.index');
         Route::post('/suivi', [SuiviController::class, 'save'])->name('suivi.save');
+        // Recherche globale (montants, FAE, DELTA VF, factures, commandes, textes) dans le suivi mensuel.
+        Route::get('/suivi-recherche', [SuiviController::class, 'search'])->name('suivi.search');
         Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
         Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
         Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
         Route::get('/exports/{batch}/original', [ExportController::class, 'downloadOriginal'])->whereNumber('batch')->name('exports.original');
+        Route::get('/suivi-doublons', [SuiviSearchController::class, 'doublons'])->name('suivi.doublons');
     });
 });

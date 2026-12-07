@@ -103,6 +103,13 @@
         .societe-badge { display:inline-flex; align-items:center; gap:8px; padding:5px 13px; border-radius:999px; background:linear-gradient(135deg,#12368a,#1d4ed8); color:#fff; font-size:12px; font-weight:800; box-shadow:0 6px 16px rgba(29,78,216,.28); }
         .societe-badge.tesseo { background:linear-gradient(135deg,#9f1239,#e11d48); box-shadow:0 6px 16px rgba(225,29,72,.28); }
 
+        .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .btn-suivi { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(13, 148, 136, 0.35);
+            background: linear-gradient(135deg, #065f46, #0d9488); color: #fff; font-size: 12.5px; font-weight: 800; text-decoration: none;
+            box-shadow: 0 8px 18px rgba(13, 148, 136, 0.28); transition: all 0.25s var(--ease-spring); }
+        .btn-suivi:hover { color: #fff; transform: translateY(-2px); box-shadow: 0 12px 24px rgba(13, 148, 136, 0.4); }
+        .btn-suivi i { font-size: 12px; }
+
         /* Bouton période compact, aligné en haut à droite des cartes */
         .period-bar {
             position: relative;
@@ -247,6 +254,7 @@
         .btn-save::after { content: ""; position: absolute; top: 0; left: -120%; width: 70%; height: 100%; background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%); transition: left 0.65s var(--ease-spring); pointer-events: none; }
         .btn-save:hover::after { left: 140%; }
         .btn-save:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(37, 99, 235, 0.52); filter: brightness(1.06); }
+        .btn-save:disabled:hover { transform: none; filter: none; box-shadow: 0 8px 20px rgba(29, 78, 216, 0.38); }
 
         .white-card { position: relative; margin-top: 24px; border-radius: 22px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(11, 42, 111, 0.08), 0 2px 8px rgba(11, 42, 111, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9); overflow: hidden; transition: box-shadow 0.35s ease, border-color 0.3s ease; }
         .white-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #1d4ed8, #38bdf8, #1d4ed8); background-size: 200% 100%; animation: topLineFlow 6s linear infinite; }
@@ -365,10 +373,10 @@
 
     $societe = strtolower((string) ($societe ?? request('societe', 'kyntus')));
     $societeLabel = $societe === 'tesseo' ? 'Tesseo' : 'Kyntus';
-    
+
     $kyntusQs = ['societe' => 'kyntus'];
     $tesseoQs = ['societe' => 'tesseo'];
-    
+
     $isKyntus = $societe === 'kyntus';
     $isTesseo = $societe === 'tesseo';
 
@@ -376,6 +384,8 @@
     $types = ['RACC', 'SAV', 'PRESTA'];
 
     $chartByYear = [];
+    $yearCalcs = [];
+
     foreach ($allBatches as $b) {
         $bType = $b->type;
         if (!in_array($bType, $types, true)) { continue; }
@@ -386,17 +396,59 @@
             if (is_array($decoded)) { $pTotals = $decoded; }
         }
         if (!empty($pTotals)) {
+            $monthCountInBatch = 0;
+            foreach ($pTotals as $pkCheck => $_) {
+                if (!preg_match('/^Y-(20\d{2})$/', trim((string) $pkCheck))) {
+                    $monthCountInBatch++;
+                }
+            }
+
             foreach ($pTotals as $pKey => $pVal) {
+                if (!is_array($pVal)) { continue; }
                 $pStr = trim((string) $pKey);
+
+                if (preg_match('/^Y-(20\d{2})$/', $pStr, $ym)) {
+                    $yKey = $ym[1];
+                    if (!isset($yearCalcs[$yKey][$bType])) {
+                        $yearCalcs[$yKey][$bType] = [
+                            'cq'         => array_key_exists('cq', $pVal) && $pVal['cq'] !== null && $pVal['cq'] !== '' ? (float) $pVal['cq'] : null,
+                            'mt_facture' => array_key_exists('mt_facture', $pVal) && $pVal['mt_facture'] !== null && $pVal['mt_facture'] !== '' ? (float) $pVal['mt_facture'] : null,
+                        ];
+                    }
+                    continue;
+                }
+
                 $yr = $bYear;
                 $mo = null;
                 if (preg_match('/(20\d{2})[-_\/\s]+M?[-_]?(\d{1,2})\b/i', $pStr, $m)) { $yr = (int) $m[1]; $mo = (int) $m[2]; }
                 elseif (preg_match('/\b(\d{1,2})[-_\/\s]+(20\d{2})\b/', $pStr, $m)) { $mo = (int) $m[1]; $yr = (int) $m[2]; }
                 elseif (preg_match('/M[-_\s]?(\d{1,2})\b/i', $pStr, $m)) { $mo = (int) $m[1]; }
+
                 if ($mo !== null && $mo >= 1 && $mo <= 12) {
                     $yrKey = (string) $yr;
                     if (!isset($chartByYear[$yrKey][$bType][$mo])) {
-                        $chartByYear[$yrKey][$bType][$mo] = ['total' => round((float) ($pVal['total'] ?? 0), 2), 'brut'  => round((float) ($pVal['total_brut'] ?? 0), 2)];
+                        $hasPeriodCq = array_key_exists('cq', $pVal);
+                        $hasPeriodFac = array_key_exists('mt_facture', $pVal);
+
+                        if ($hasPeriodCq || $hasPeriodFac) {
+                            $cqCell = $hasPeriodCq && $pVal['cq'] !== null && $pVal['cq'] !== '' ? (float) $pVal['cq'] : null;
+                            $facCell = $hasPeriodFac && $pVal['mt_facture'] !== null && $pVal['mt_facture'] !== '' ? (float) $pVal['mt_facture'] : null;
+                        } elseif ($monthCountInBatch === 1) {
+                            $cqCell = $b->cq !== null ? (float) $b->cq : null;
+                            $facCell = $b->mt_facture !== null ? (float) $b->mt_facture : null;
+                        } else {
+                            $cqCell = null;
+                            $facCell = null;
+                        }
+
+                        $chartByYear[$yrKey][$bType][$mo] = [
+                            'batch_id'   => (int) $b->id,
+                            'total'      => round((float) ($pVal['total'] ?? 0), 2),
+                            'brut'       => round((float) ($pVal['total_brut'] ?? 0), 2),
+                            'mat'        => round((float) ($pVal['materiel'] ?? 0), 2),
+                            'cq'         => $cqCell,
+                            'mt_facture' => $facCell,
+                        ];
                     }
                 }
             }
@@ -408,7 +460,14 @@
             if (preg_match('/(20\d{2})/', $fname, $ym)) { $yr = (int) $ym[1]; }
             $yrKey = (string) $yr;
             if (!isset($chartByYear[$yrKey][$bType][$mo])) {
-                $chartByYear[$yrKey][$bType][$mo] = ['total' => round((float) $b->total, 2), 'brut'  => round((float) $b->total_brut, 2)];
+                $chartByYear[$yrKey][$bType][$mo] = [
+                    'batch_id'   => (int) $b->id,
+                    'total'      => round((float) $b->total, 2),
+                    'brut'       => round((float) $b->total_brut, 2),
+                    'mat'        => round((float) ($b->materiel ?? 0), 2),
+                    'cq'         => $b->cq !== null ? (float) $b->cq : null,
+                    'mt_facture' => $b->mt_facture !== null ? (float) $b->mt_facture : null,
+                ];
             }
         }
     }
@@ -419,44 +478,82 @@
     $chartPayload = [];
     foreach ($chartByYear as $yr => $byType) {
         foreach ($types as $t) {
-            $netArr = []; $brutArr = [];
+            $netArr = []; $brutArr = []; $matArr = [];
             for ($m = 1; $m <= 12; $m++) {
                 $netArr[] = isset($byType[$t][$m]) ? $byType[$t][$m]['total'] : 0;
                 $brutArr[] = isset($byType[$t][$m]) ? $byType[$t][$m]['brut'] : 0;
+                $matArr[] = isset($byType[$t][$m]) ? ($byType[$t][$m]['mat'] ?? 0) : 0;
             }
-            $chartPayload[$yr][$t] = ['total' => $netArr, 'brut' => $brutArr];
+            $chartPayload[$yr][$t] = ['total' => $netArr, 'brut' => $brutArr, 'mat' => $matArr];
         }
     }
     $moNames = [1=>'M01',2=>'M02',3=>'M03',4=>'M04',5=>'M05',6=>'M06',7=>'M07',8=>'M08',9=>'M09',10=>'M10',11=>'M11',12=>'M12'];
-    
+
     $periodData = [];
     $periodOptions = [];
-    
-    // --- MODIFICATION ICI : On force l'affichage des boutons même si vide ---
+
     $currentYearForBtns = !empty($chartYears) ? $chartYears[0] : date('Y');
-    
+
+    // Dernier mois ayant des données importées pour l'année active (période par défaut)
+    $latestMonth = null;
+    foreach ($types as $t) {
+        if (!empty($chartByYear[$currentYearForBtns][$t]) && is_array($chartByYear[$currentYearForBtns][$t])) {
+            foreach (array_keys($chartByYear[$currentYearForBtns][$t]) as $mNum) {
+                $mInt = (int) $mNum;
+                if ($mInt >= 1 && $mInt <= 12 && ($latestMonth === null || $mInt > $latestMonth)) {
+                    $latestMonth = $mInt;
+                }
+            }
+        }
+    }
+    if ($latestMonth === null) {
+        $latestMonth = (int) date('n');
+    }
+    $defaultPeriodKey = 'M-' . $currentYearForBtns . '-' . $latestMonth;
+
     // Ajouter le bouton "Année"
     $periodOptions[] = ['key' => 'Y-' . $currentYearForBtns, 'label' => 'Année ' . $currentYearForBtns, 'year' => $currentYearForBtns, 'month' => 'Y'];
-    
+
     // Ajouter les boutons M01 à M12
     for ($m = 1; $m <= 12; $m++) {
         $periodOptions[] = ['key' => 'M-' . $currentYearForBtns . '-' . $m, 'label' => $moNames[$m], 'year' => $currentYearForBtns, 'month' => $m];
     }
 
-    // Remplir les données (si elles existent)
+    // Remplir les données par période (chaque période garde ses propres CQ et MT facturé)
     foreach ($chartPayload as $yr => $byT) {
-        foreach ($types as $t) { 
-            $periodData['Y-' . $yr][$t] = ['net'  => array_sum($byT[$t]['total']), 'brut' => array_sum($byT[$t]['brut'])]; 
+        foreach ($types as $t) {
+            $latestYrBatchId = $latest->get($t)?->id;
+            for ($m = 12; $m >= 1; $m--) {
+                if (!empty($chartByYear[$yr][$t][$m]['batch_id'])) {
+                    $latestYrBatchId = $chartByYear[$yr][$t][$m]['batch_id'];
+                    break;
+                }
+            }
+            $periodData['Y-' . $yr][$t] = [
+                'batch_id'   => $latestYrBatchId,
+                'net'        => array_sum($byT[$t]['total']),
+                'brut'       => array_sum($byT[$t]['brut']),
+                'mat'        => array_sum($byT[$t]['mat']),
+                'cq'         => $yearCalcs[$yr][$t]['cq'] ?? null,
+                'mt_facture' => $yearCalcs[$yr][$t]['mt_facture'] ?? null,
+            ];
         }
         for ($m = 1; $m <= 12; $m++) {
             foreach ($types as $t) {
+                $cell = $chartByYear[$yr][$t][$m] ?? null;
                 $periodData['M-' . $yr . '-' . $m][$t] = [
-                    'net' => $byT[$t]['total'][$m - 1] ?? 0, 
-                    'brut' => $byT[$t]['brut'][$m - 1] ?? 0
+                    'batch_id'   => $cell['batch_id'] ?? null,
+                    'net'        => $byT[$t]['total'][$m - 1] ?? 0,
+                    'brut'       => $byT[$t]['brut'][$m - 1] ?? 0,
+                    'mat'        => $byT[$t]['mat'][$m - 1] ?? 0,
+                    'cq'         => $cell['cq'] ?? null,
+                    'mt_facture' => $cell['mt_facture'] ?? null,
                 ];
             }
         }
     }
+
+    $requestedPeriod = (string) request('period', '');
 @endphp
 
     <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -485,8 +582,11 @@
                 <span class="title-word" style="--w:4">/</span>
                 <span class="title-word" style="--w:5">PRESTA</span>
             </h1>
-            <div style="margin-bottom:10px;">
+            <div class="head-actions">
                 <span class="societe-badge {{ $societe }}"><i class="fa-solid fa-building"></i> {{ $societeLabel }}</span>
+                <a href="{{ route('suivi.index', ['societe' => $societe]) }}" class="btn-suivi">
+                    <i class="fa-solid fa-table-list"></i> Suivi mensuel
+                </a>
             </div>
 
             <div class="page-meta-row">
@@ -525,13 +625,18 @@
         <div class="period-bar reveal">
             <button type="button" class="period-toggle" id="period-toggle" aria-expanded="false" aria-controls="period-dropdown">
                 <i class="fa-regular fa-calendar"></i>
-                <span>Période</span>
+                <span id="period-toggle-label">Période</span>
                 <i class="fa-solid fa-chevron-down period-chevron"></i>
             </button>
 
             <div class="period-dropdown" id="period-dropdown" hidden>
                 @foreach($periodOptions as $po)
-                    <button type="button" class="period-btn {{ $loop->first ? 'active' : '' }}" data-key="{{ $po['key'] }}">
+                    @php
+                        $isInitialBtn = $requestedPeriod !== ''
+                            ? ($po['key'] === $requestedPeriod)
+                            : ($po['key'] === $defaultPeriodKey);
+                    @endphp
+                    <button type="button" class="period-btn {{ $isInitialBtn ? 'active' : '' }}" data-key="{{ $po['key'] }}">
                         {{ $po['label'] }}
                     </button>
                 @endforeach
@@ -571,47 +676,42 @@
                     $tot = $batch ? (float) $batch->total : 0.0;
                     $mat = $batch ? (float) ($batch->materiel ?? 0) : 0.0;
                     $totMinusMat = $tot - $mat;
-                    $cq = $batch ? (float) ($batch->cq ?? 100) : 100.0;
-                    $mtFac = $batch && $batch->mt_facture !== null ? (float) $batch->mt_facture : null;
-                    $mtApresCq = match ($type) { 'RACC' => ($totMinusMat * ($cq / 100)) + $mat, 'SAV' => $tot * ($cq / 100), default => $tot };
-                    $delta = $mtFac !== null ? ($mtApresCq - $mtFac) : null;
                 @endphp
                 <article class="dark-card cq-card js-cq-card reveal" data-type="{{ $type }}" data-total="{{ $tot }}" data-materiel="{{ $mat }}" style="--d: {{ $loop->index * 100 }}ms">
                     <span class="type-pill"><span class="type-dot"></span>{{ $type }}</span>
                     @if($batch)
-                        <form action="{{ route('exports.calc', $batch) }}" method="POST" class="cq-form">
+                        <form action="{{ route('exports.calc', $batch) }}" data-action-template="{{ route('exports.calc', ['batch' => '__BATCH__']) }}" method="POST" class="cq-form">
                             @csrf
+                            <input type="hidden" name="period_key" class="js-period-key" value="">
                             <div class="cq-rows">
-                                <div class="cq-row"><span class="cq-k">Totale</span><span class="cq-v">{{ number_format($tot, 2, ',', ' ') }} €</span></div>
+                                <div class="cq-row"><span class="cq-k">Totale</span><span class="cq-v js-cq-total">{{ number_format($tot, 2, ',', ' ') }} €</span></div>
                                 @if($type === 'RACC')
-                                    <div class="cq-row"><span class="cq-k">Matériel</span><span class="cq-v">{{ number_format($mat, 2, ',', ' ') }} €</span></div>
-                                    <div class="cq-row"><span class="cq-k">Totale − Matériel</span><span class="cq-v">{{ number_format($totMinusMat, 2, ',', ' ') }} €</span></div>
+                                    <div class="cq-row"><span class="cq-k">Matériel</span><span class="cq-v js-cq-mat">{{ number_format($mat, 2, ',', ' ') }} €</span></div>
+                                    <div class="cq-row"><span class="cq-k">Totale − Matériel</span><span class="cq-v js-cq-net">{{ number_format($totMinusMat, 2, ',', ' ') }} €</span></div>
                                 @endif
                                 @if($type !== 'PRESTA')
                                     <div class="cq-row">
                                         <span class="cq-k">CQ (%)</span>
                                         @if($canCalc)
-                                            <input type="text" name="cq" class="cq-input js-cq-in" value="{{ rtrim(rtrim(number_format($cq, 2, '.', ''), '0'), '.') }}" required>
+                                            <input type="text" name="cq" class="cq-input js-cq-in" value="" placeholder="0.00">
                                         @else
-                                            <span class="cq-v">{{ number_format($cq, 2, ',', ' ') }} %</span>
+                                            <span class="cq-v js-cq-view">—</span>
                                         @endif
                                     </div>
-                                    <div class="cq-row"><span class="cq-k">MT après CQ</span><span class="cq-v js-mt-cq">{{ number_format($mtApresCq, 2, ',', ' ') }} €</span></div>
+                                    <div class="cq-row"><span class="cq-k">MT après CQ</span><span class="cq-v js-mt-cq">—</span></div>
                                 @endif
                                 <div class="cq-row">
                                     <span class="cq-k">MT facturé</span>
                                     @if($canCalc)
-                                        <input type="text" name="mt_facture" class="cq-input js-mt-fac" value="{{ $mtFac !== null ? number_format($mtFac, 2, '.', '') : '' }}" placeholder="0.00">
+                                        <input type="text" name="mt_facture" class="cq-input js-mt-fac" value="" placeholder="0.00">
                                     @else
-                                        <span class="cq-v">{{ $mtFac !== null ? number_format($mtFac, 2, ',', ' ') . ' €' : '—' }}</span>
+                                        <span class="cq-v js-fac-view">—</span>
                                     @endif
                                 </div>
                             </div>
                             <div class="delta-box js-delta-box" style="margin-top:auto;">
                                 <span class="delta-label">Delta</span>
-                                <span class="delta-val js-delta-val {{ $delta === null ? 'muted' : ($delta < 0 ? 'neg' : '') }}">
-                                    @if($delta !== null)<span class="js-count" data-target="{{ round($delta, 2) }}">0,00</span> € @else — @endif
-                                </span>
+                                <span class="delta-val js-delta-val muted">—</span>
                             </div>
                             @if($canCalc)
                                 <button type="submit" class="btn-save js-ripple"><i class="fa-regular fa-floppy-disk"></i><span>Enregistrer</span></button>
@@ -886,31 +986,50 @@
             card.addEventListener('mouseleave', () => { card.style.transform = ''; });
         });
 
-        // NOUVELLE LOGIQUE POUR LES BOUTONS DE PERIODE
+        // Bascule affichage Brut + Net sur les cartes totales
+        document.querySelectorAll('.summary-card').forEach((card) => {
+            const toggleBoth = () => {
+                const active = card.classList.toggle('show-both');
+                const btn = card.querySelector('.js-toggle-brut');
+                if (btn) btn.classList.toggle('is-brut', active);
+            };
+            const btn = card.querySelector('.js-toggle-brut');
+            const area = card.querySelector('.js-toggle-both-area');
+            if (btn) btn.addEventListener('click', toggleBoth);
+            if (area) area.addEventListener('click', toggleBoth);
+        });
+
+        // LOGIQUE DES BOUTONS DE PERIODE (chaque période garde ses propres CQ & MT facturé)
         const periodBtns = document.querySelectorAll('.period-btn');
         const periodNote = document.getElementById('period-note');
+        const periodToggleLabel = document.getElementById('period-toggle-label');
         const periodData = @json($periodData);
-        
+
+        let currentPeriodKey = null;
+
         function applyPeriod(key, btnLabel) {
+            currentPeriodKey = key;
+            if (periodToggleLabel) periodToggleLabel.textContent = btnLabel;
+
             document.querySelectorAll('.summary-card').forEach((card) => {
                 const type = card.dataset.type;
                 if (!card.dataset.net0) { card.dataset.net0 = card.dataset.net; card.dataset.brut0 = card.dataset.brut; }
                 let net, brut;
-                
-                if (!key) { 
-                    net = parseFloat(card.dataset.net0 || '0'); 
-                    brut = parseFloat(card.dataset.brut0 || '0'); 
-                } else { 
-                    const d = (periodData[key] && periodData[key][type]) || { net: 0, brut: 0 }; 
-                    net = d.net; 
-                    brut = d.brut; 
+
+                if (!key) {
+                    net = parseFloat(card.dataset.net0 || '0');
+                    brut = parseFloat(card.dataset.brut0 || '0');
+                } else {
+                    const d = (periodData[key] && periodData[key][type]) || { net: 0, brut: 0 };
+                    net = d.net;
+                    brut = d.brut;
                 }
-                
+
                 card.dataset.net = net; card.dataset.brut = brut;
                 const numEl = card.querySelector('.js-sum-num'); const label = card.querySelector('.js-sum-label');
                 const brutNumEl = card.querySelector('.js-sum-brut-num'); const brutLabel = card.querySelector('.js-sum-brut-label');
                 const amountWrap = card.querySelector('.summary-amount');
-                
+
                 amountWrap.classList.add('morphing');
                 setTimeout(() => {
                     numEl.dataset.counted = '1'; numEl.textContent = fmt(net);
@@ -921,6 +1040,72 @@
                 }, 170);
             });
             if (periodNote) periodNote.textContent = 'Totaux des cartes : ' + btnLabel;
+            updateCqCards();
+        }
+
+        // Les cartes « Contrôle qualité & Delta » affichent uniquement les valeurs de la période sélectionnée
+        function updateCqCards() {
+            document.querySelectorAll('.js-cq-card').forEach((card) => {
+                if (typeof card._recalc !== 'function') return;
+                const type = card.dataset.type;
+                if (card.dataset.total0 === undefined) { card.dataset.total0 = card.dataset.total; card.dataset.materiel0 = card.dataset.materiel; }
+
+                let t = 0, m = 0, cqVal = null, facVal = null, batchId = null;
+                if (!currentPeriodKey) {
+                    t = parseFloat(card.dataset.total0 || '0');
+                    m = parseFloat(card.dataset.materiel0 || '0');
+                } else {
+                    const d = (periodData[currentPeriodKey] && periodData[currentPeriodKey][type]) || {};
+                    t = d.net || 0;
+                    m = d.mat || 0;
+                    cqVal = (d.cq !== undefined && d.cq !== null && d.cq !== '') ? d.cq : null;
+                    facVal = (d.mt_facture !== undefined && d.mt_facture !== null && d.mt_facture !== '') ? d.mt_facture : null;
+                    batchId = d.batch_id || null;
+                }
+
+                card.dataset.total = t;
+                card.dataset.materiel = m;
+
+                const setTxt = (sel, v) => { const e = card.querySelector(sel); if (e) e.textContent = fmt(v) + ' €'; };
+                setTxt('.js-cq-total', t);
+                setTxt('.js-cq-mat', m);
+                setTxt('.js-cq-net', t - m);
+
+                const form = card.querySelector('.cq-form');
+                if (form) {
+                    const periodInput = form.querySelector('.js-period-key');
+                    if (periodInput) periodInput.value = currentPeriodKey || '';
+                    if (batchId && form.dataset.actionTemplate) {
+                        form.action = form.dataset.actionTemplate.replace('__BATCH__', String(batchId));
+                    }
+                    const saveBtn = form.querySelector('.btn-save');
+                    if (saveBtn) {
+                        saveBtn.disabled = !batchId;
+                        saveBtn.style.opacity = batchId ? '' : '0.45';
+                        saveBtn.style.cursor = batchId ? '' : 'not-allowed';
+                    }
+                }
+
+                const cqIn = card.querySelector('.js-cq-in');
+                const cqView = card.querySelector('.js-cq-view');
+                if (cqIn) {
+                    cqIn.value = cqVal !== null ? String(Number(cqVal).toFixed(2)).replace(/\.?0+$/, '') : '';
+                }
+                if (cqView) {
+                    cqView.textContent = cqVal !== null ? fmt(Number(cqVal)) + ' %' : '—';
+                }
+
+                const facIn = card.querySelector('.js-mt-fac');
+                const facView = card.querySelector('.js-fac-view');
+                if (facIn) {
+                    facIn.value = facVal !== null ? Number(facVal).toFixed(2) : '';
+                }
+                if (facView) {
+                    facView.textContent = facVal !== null ? fmt(Number(facVal)) + ' €' : '—';
+                }
+
+                card._recalc(true);
+            });
         }
 
         const periodToggle = document.getElementById('period-toggle');
@@ -935,9 +1120,77 @@
             });
         }
 
+        document.querySelectorAll('.js-cq-card').forEach((card) => {
+            const type = card.dataset.type;
+            const cqIn = card.querySelector('.js-cq-in');
+            const cqView = card.querySelector('.js-cq-view');
+            const facIn = card.querySelector('.js-mt-fac');
+            const facView = card.querySelector('.js-fac-view');
+            const mtCqOut = card.querySelector('.js-mt-cq');
+            const deltaVal = card.querySelector('.js-delta-val');
+            const deltaBox = card.querySelector('.js-delta-box');
+
+            const parseVal = (s) => {
+                if (s === undefined || s === null) return null;
+                const trimmed = String(s).trim();
+                if (trimmed === '' || trimmed === '—') return null;
+                const clean = trimmed.replace(/[\s\u00a0\u202f€%]/g, '').replace(',', '.');
+                const n = parseFloat(clean);
+                return Number.isFinite(n) ? n : null;
+            };
+
+            function recalc(silent) {
+                const total = parseFloat(card.dataset.total || '0');
+                const mat = parseFloat(card.dataset.materiel || '0');
+                const cq = cqIn ? parseVal(cqIn.value) : (cqView ? parseVal(cqView.textContent) : null);
+                const fac = facIn ? parseVal(facIn.value) : (facView ? parseVal(facView.textContent) : null);
+
+                let afterCq = null;
+                if (type === 'PRESTA') {
+                    afterCq = total;
+                } else if (cq !== null) {
+                    if (type === 'RACC') afterCq = ((total - mat) * (cq / 100)) + mat;
+                    else if (type === 'SAV') afterCq = total * (cq / 100);
+                }
+
+                if (mtCqOut) {
+                    if (afterCq === null) {
+                        mtCqOut.textContent = '—';
+                    } else {
+                        mtCqOut.textContent = fmt(afterCq) + ' €';
+                        if (silent !== true) {
+                            mtCqOut.classList.add('bump');
+                            clearTimeout(mtCqOut._t);
+                            mtCqOut._t = setTimeout(() => mtCqOut.classList.remove('bump'), 260);
+                        }
+                    }
+                }
+
+                if (deltaVal) {
+                    if (fac === null || afterCq === null) {
+                        deltaVal.textContent = '—';
+                        deltaVal.className = 'delta-val js-delta-val muted';
+                    } else {
+                        const delta = afterCq - fac;
+                        deltaVal.textContent = fmt(delta) + ' €';
+                        deltaVal.className = 'delta-val js-delta-val' + (delta < 0 ? ' neg' : '');
+                        if (deltaBox && silent !== true) {
+                            deltaBox.classList.remove('flash');
+                            void deltaBox.offsetWidth;
+                            deltaBox.classList.add('flash');
+                        }
+                    }
+                }
+            }
+
+            if (cqIn) cqIn.addEventListener('input', () => recalc());
+            if (facIn) facIn.addEventListener('input', () => recalc());
+            card._recalc = recalc;
+        });
+
         if (periodBtns.length > 0) {
-            const firstBtn = periodBtns[0];
-            applyPeriod(firstBtn.dataset.key, firstBtn.textContent.trim());
+            const initialBtn = document.querySelector('.period-btn.active') || periodBtns[0];
+            applyPeriod(initialBtn.dataset.key, initialBtn.textContent.trim());
 
             periodBtns.forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -953,38 +1206,6 @@
                 });
             });
         }
-
-        document.querySelectorAll('.js-cq-card').forEach((card) => {
-            const type = card.dataset.type; const total = parseFloat(card.dataset.total || '0'); const mat = parseFloat(card.dataset.materiel || '0');
-            const cqIn = card.querySelector('.js-cq-in'); const facIn = card.querySelector('.js-mt-fac');
-            const mtCqOut = card.querySelector('.js-mt-cq'); const deltaVal = card.querySelector('.js-delta-val'); const deltaBox = card.querySelector('.js-delta-box');
-            const parseVal = (s) => {
-                if (s === undefined || s === null || String(s).trim() === '') return null;
-                const clean = String(s).replace(/\s+/g, '').replace(',', '.'); const n = parseFloat(clean);
-                return Number.isFinite(n) ? n : null;
-            };
-            function recalc() {
-                const cq = cqIn ? (parseVal(cqIn.value) ?? 100) : 100;
-                const fac = facIn ? parseVal(facIn.value) : null;
-                let afterCq = total;
-                if (type === 'RACC') afterCq = ((total - mat) * (cq / 100)) + mat;
-                else if (type === 'SAV') afterCq = total * (cq / 100);
-                if (mtCqOut) {
-                    mtCqOut.textContent = fmt(afterCq) + ' €'; mtCqOut.classList.add('bump');
-                    clearTimeout(mtCqOut._t); mtCqOut._t = setTimeout(() => mtCqOut.classList.remove('bump'), 260);
-                }
-                if (deltaVal) {
-                    if (fac === null) { deltaVal.textContent = '—'; deltaVal.className = 'delta-val js-delta-val muted'; }
-                    else {
-                        const delta = afterCq - fac; deltaVal.textContent = fmt(delta) + ' €';
-                        deltaVal.className = 'delta-val js-delta-val' + (delta < 0 ? ' neg' : '');
-                        if (deltaBox) { deltaBox.classList.remove('flash'); void deltaBox.offsetWidth; deltaBox.classList.add('flash'); }
-                    }
-                }
-            }
-            if (cqIn) cqIn.addEventListener('input', recalc);
-            if (facIn) facIn.addEventListener('input', recalc);
-        });
 
         document.querySelectorAll('.js-ripple').forEach((btn) => {
             btn.addEventListener('click', (e) => {
