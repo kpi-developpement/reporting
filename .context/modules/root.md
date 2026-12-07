@@ -83,6 +83,8 @@ VITE_APP_NAME="${APP_NAME}"
 ADMIN_NAME="ADMIN"
 ADMIN_EMAIL="ADMIN@ADMIN"
 ADMIN_PASSWORD="***"
+IONOS_SYNC_URL=
+IONOS_SYNC_SECRET=
 ```
 
 ### Dockerfile
@@ -242,7 +244,7 @@ services:
     restart: unless-stopped
     ports:
       - "${APP_PORT:-2863}:2863"
-    environment:
+    environment: &app-env
       APP_NAME: Reporting
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
@@ -257,6 +259,9 @@ services:
       LOG_CHANNEL: stderr
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      IONOS_SYNC_URL: ${IONOS_SYNC_URL:-}
+      IONOS_SYNC_SECRET: ${IONOS_SYNC_SECRET:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
     volumes:
       - database:/var/www/html/database/data
       - storage:/var/www/html/storage
@@ -266,6 +271,21 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  scheduler:
+    image: reporting-app:latest
+    container_name: reporting-scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *app-env
+      SEED_DEMO_USERS: "false"
+    volumes:
+      - database:/var/www/html/database/data
+      - storage:/var/www/html/storage
+    depends_on:
+      app:
+        condition: service_healthy
 
 volumes:
   database:

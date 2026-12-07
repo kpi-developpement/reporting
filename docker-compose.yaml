@@ -1,6 +1,8 @@
 # Reporting — démarrage : docker compose up --build -d
 #   Application (backend + pages) : http://localhost:2863
 # Mode développement avec rechargement à chaud du front : voir docker-compose.dev.yaml
+# Synchro vers l'espace utilisateur IONOS : renseigner IONOS_SYNC_URL et IONOS_SYNC_SECRET (fichier .env
+# à côté de ce fichier), puis : docker compose exec app php artisan ionos:sync
 name: reporting
 
 services:
@@ -13,7 +15,7 @@ services:
     restart: unless-stopped
     ports:
       - "${APP_PORT:-2863}:2863"
-    environment:
+    environment: &app-env
       APP_NAME: Reporting
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
@@ -29,6 +31,10 @@ services:
       # Compte admin créé par : docker compose exec app php artisan db:seed --class=AdminUserSeeder
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Espace utilisateur IONOS (vide = synchro désactivée). Proxy sortant de l'entreprise si besoin.
+      IONOS_SYNC_URL: ${IONOS_SYNC_URL:-}
+      IONOS_SYNC_SECRET: ${IONOS_SYNC_SECRET:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
     volumes:
       - database:/var/www/html/database/data
       - storage:/var/www/html/storage
@@ -38,6 +44,22 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # Tâches planifiées (filet de sécurité : synchro IONOS toutes les 15 minutes).
+  scheduler:
+    image: reporting-app:latest
+    container_name: reporting-scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *app-env
+      SEED_DEMO_USERS: "false"
+    volumes:
+      - database:/var/www/html/database/data
+      - storage:/var/www/html/storage
+    depends_on:
+      app:
+        condition: service_healthy
 
 volumes:
   database:
