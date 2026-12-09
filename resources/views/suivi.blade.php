@@ -103,6 +103,7 @@
 
         .seg {
             display: inline-flex;
+            align-items: center;
             background: var(--white);
             border: 1.5px solid var(--line-strong);
             border-radius: 13px;
@@ -137,7 +138,22 @@
             box-shadow: 0 6px 14px -6px rgba(13, 148, 136, 0.75);
         }
 
-        .seg .sp { width: 1px; background: var(--line-strong); margin: 5px 4px; }
+        .seg .sp { width: 1px; align-self: stretch; background: var(--line-strong); margin: 4px 3px; }
+
+        .seg a.btn-synth {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 14px;
+            border-radius: 9px;
+            text-decoration: none;
+            font: 800 12.5px 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #065f46, #047857);
+            color: #fff;
+            box-shadow: 0 6px 14px -6px rgba(4, 120, 87, 0.75);
+            transition: 0.18s;
+        }
+        .seg a.btn-synth:hover { filter: brightness(1.08); transform: translateY(-1px); background: linear-gradient(135deg, #065f46, #047857); color: #fff; }
 
         select.yr {
             padding: 10px 34px 10px 14px;
@@ -246,7 +262,6 @@
             border-spacing: 0;
         }
 
-        /* EN-TÊTE DU TABLEAU EN EXTRA-GRAS */
         thead th, thead tr.g1 th, thead tr.g2 th {
             position: static;
             background: #f1f5fc;
@@ -337,7 +352,6 @@
         td.auto { text-align: center; }
         .dash { color: var(--ink-400); font-weight: 800; }
 
-        /* Colonne FAE : centrée, en gras et bien lisible */
         th.fae-th { text-align: center !important; }
         td.fae-cell {
             text-align: center !important;
@@ -359,7 +373,6 @@
             text-shadow: 0 0 0.5px currentColor;
         }
 
-        /* Champs de saisie (Inputs & Selects) en gras */
         input.f, select.f {
             width: 100%;
             min-width: 0;
@@ -407,7 +420,11 @@
         select.f[data-v="ND"] { color: var(--ink-700); background: var(--slate-soft); }
         select.f[disabled] { text-align: left; }
 
-        /* Badges état */
+        input.f[data-v="OUI"] { color: var(--green); background: var(--green-soft); border-color: #6ee7b7; }
+        input.f[data-v="NON"] { color: var(--rose); background: #fff1f2; border-color: #fda4af; }
+        input.f[data-v="ND"] { color: var(--ink-700); background: var(--slate-soft); }
+        input.f[data-v="EN ATTENTE"] { color: var(--amber); background: var(--amber-soft); border-color: #fcd34d; }
+
         .badge {
             display: inline-flex;
             align-items: center;
@@ -424,7 +441,6 @@
         .badge[data-v="Clos"] { color: var(--green); background: var(--green-soft); border: 1px solid #6ee7b7; }
         .badge[data-v="En cours"] { color: var(--blue); background: var(--blue-50); border: 1px solid #93c5fd; }
 
-        /* Pied de tableau (Totaux) */
         tfoot td, tfoot td.mois {
             position: static;
             background: #e3ebf8;
@@ -437,7 +453,6 @@
             padding: 11px 6px;
         }
 
-        /* Barre d'enregistrement flottante */
         .savebar {
             position: fixed;
             left: 0;
@@ -490,7 +505,6 @@
 
         .note { margin: 14px 4px 0; font-size: 12.5px; font-weight: 800; color: var(--ink-500); line-height: 1.6; }
 
-        /* Recherche globale */
         .yr-col { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
         .btn-search {
             display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -533,7 +547,6 @@
         .sx-m b { color: var(--ink-900); font-family: 'JetBrains Mono', monospace; font-size: 12.5px; }
         .sx-m mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 2px; }
 
-        /* Doublons */
         input.f.dup { background: #fff1f2 !important; border-color: #e11d48 !important; color: #be123c; }
         .dup-banner {
             display: none;
@@ -565,25 +578,225 @@
             cursor: pointer;
             transition: 0.15s;
         }
-        .dup-chip:hover {
-            background: var(--rose);
-            border-color: var(--rose);
-            color: #fff;
-        }
+        .dup-chip:hover { background: var(--rose); border-color: var(--rose); color: #fff; }
         .dup-chip:hover b { color: #fff; }
-        .dup-chip b {
-            font-family: 'JetBrains Mono', monospace;
-            color: var(--rose);
+        .dup-chip b { font-family: 'JetBrains Mono', monospace; color: var(--rose); }
+
+        /* Doublons : bouton « Accepter » + ligne des doublons acceptés */
+        .dup-grp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .dup-accept {
+            border: 1.5px solid #6ee7b7;
+            background: var(--green-soft);
+            color: var(--green);
+            border-radius: 999px;
+            padding: 5px 12px;
+            cursor: pointer;
+            font: 800 12px 'Plus Jakarta Sans', sans-serif;
+            transition: 0.15s;
         }
+        .dup-accept:hover { background: var(--green); border-color: var(--green); color: #fff; }
+        .dup-ok {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 14px;
+            font-size: 12.5px;
+            color: var(--ink-500);
+        }
+        .dup-ok.show { display: flex; }
+        .dup-ok-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--green-soft);
+            border: 1.5px solid #6ee7b7;
+            color: var(--green);
+        }
+        .dup-ok-chip b { font-family: 'JetBrains Mono', monospace; }
+        .dup-ok-chip button { border: 0; background: none; color: var(--rose); cursor: pointer; font-weight: 800; padding: 0 2px; }
 
         tr.hit td { background: #fff8d6 !important; }
         tr.hit td.mois { box-shadow: inset 4px 0 0 #f59e0b; }
         input.f.found, select.f.found { background: #fde68a !important; border-color: #f59e0b !important; }
         td.found { background: #fde68a !important; box-shadow: inset 0 0 0 2px #f59e0b; }
 
+        /* MODALE SUIVI DES ÉTAPES */
+        td.mois.et-click { cursor: pointer; }
+        td.mois.et-click:hover { background: var(--blue-50); }
+
+        .et-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            margin-left: 6px; padding: 2px 8px; border-radius: 999px;
+            font-size: 10.5px; font-weight: 800; white-space: nowrap; vertical-align: middle;
+            background: var(--slate-soft); color: var(--ink-500);
+        }
+        .et-tag.k { color: var(--blue); background: var(--blue-50); border: 1px solid #93c5fd; }
+        .et-tag.b { color: var(--amber); background: var(--amber-soft); border: 1px solid #fcd34d; }
+        .et-tag.c { color: var(--green); background: var(--green-soft); border: 1px solid #6ee7b7; }
+        .et-tag.w { color: #fff; background: var(--rose); border: 1px solid var(--rose); }
+
+        .et-back {
+            position: fixed; inset: 0; z-index: 70;
+            display: none; align-items: flex-start; justify-content: center;
+            padding: 6vh 16px 24px;
+            background: rgba(9, 19, 43, .55);
+            backdrop-filter: blur(6px);
+        }
+        .et-back.show { display: flex; }
+
+        .et-box {
+            width: 100%; max-width: 820px; max-height: 88vh; overflow: auto;
+            background: #fff;
+            border-radius: 22px;
+            border: 1px solid rgba(255,255,255,.7);
+            box-shadow: 0 30px 80px -24px rgba(9, 19, 43, .55), 0 6px 20px -8px rgba(9,19,43,.25);
+            padding: 22px 24px 24px;
+            animation: etIn .22s ease-out;
+        }
+        @keyframes etIn { from { transform: translateY(10px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+
+        .et-box h3 {
+            margin: 0 0 18px; display: flex; align-items: center; gap: 12px;
+            font-size: 17px; font-weight: 800; letter-spacing: -.2px; color: var(--ink-900);
+        }
+        .et-box h3 > i {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 36px; height: 36px; border-radius: 11px;
+            background: var(--blue-50); color: var(--blue); font-size: 15px;
+        }
+        .et-box h3 .x {
+            margin-left: auto; border: 0; background: var(--slate-soft);
+            width: 34px; height: 34px; border-radius: 50%;
+            cursor: pointer; color: var(--ink-500); font-size: 14px;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: .15s;
+        }
+        .et-box h3 .x:hover { background: #dfe6f0; color: var(--ink-900); }
+
+        .et-sit {
+            display: flex; align-items: center; gap: 12px;
+            margin: 0 0 18px; padding: 14px 16px;
+            border-radius: 14px;
+            background: var(--slate-soft);
+            border: 1.5px solid transparent;
+            color: var(--ink-700); font-size: 13.5px;
+        }
+        .et-sit .et-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); flex: 0 0 auto; }
+        .et-sit b { color: var(--ink-900); }
+        .et-sit .et-meta { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: var(--ink-500); }
+        .et-sit.warn { background: #fff1f2; border-color: #fecdd3; color: var(--rose); }
+        .et-sit.warn .et-dot { background: var(--rose); }
+        .et-sit.ok { background: var(--green-soft); border-color: #a7f3d0; color: var(--green); }
+        .et-sit.ok .et-dot { background: var(--green); }
+
+        .et-label {
+            display: block; margin: 18px 0 8px;
+            font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--ink-400); font-weight: 800;
+        }
+
+        .et-flow {
+            display: flex; flex-wrap: nowrap; overflow-x: auto;
+            padding: 2px 0 10px; gap: 6px;
+            scrollbar-width: thin;
+        }
+        .et-step {
+            flex: 1 0 150px; max-width: 200px; min-height: 56px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 3px; padding: 8px 16px;
+            text-align: center;
+            font: 800 12px 'Plus Jakarta Sans', sans-serif;
+            color: #fff;
+            clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+        }
+        .et-step:first-child { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+        .et-step small { font-size: 10px; opacity: .9; font-weight: 700; }
+        .et-step.now { box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+        .et-step.late { animation: etPulse 1.6s ease-in-out infinite; }
+        @keyframes etPulse { 50% { filter: brightness(1.15); } }
+
+        .et-choix { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+        .et-choix button {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 14px; border-radius: 10px;
+            background: #fff; cursor: pointer;
+            font: 800 12.5px 'Plus Jakarta Sans', sans-serif;
+            border: 1.5px solid var(--line-strong);
+            color: var(--ink-700);
+            transition: .15s;
+        }
+        .et-choix button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(10,31,82,.35); }
+        .et-choix button:active { transform: none; }
+
+        .et-box input[type=date] {
+            width: 100%; font: 800 13.5px 'Plus Jakarta Sans', sans-serif;
+            padding: 10px 12px;
+            border: 1.5px solid var(--line-strong); border-radius: 11px;
+            background: #fff; color: var(--ink-900);
+            transition: .15s;
+        }
+        .et-box input[type=date]:focus {
+            outline: none; border-color: var(--blue);
+            box-shadow: 0 0 0 3px var(--blue-100);
+        }
+
+        .et-hist { margin-top: 18px; border-top: 1.5px solid var(--line); padding-top: 12px; }
+        .et-hist .it {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 10px; border-radius: 10px;
+            font-size: 12.5px; color: var(--ink-700);
+            transition: background .15s;
+        }
+        .et-hist .it:hover { background: #f6f9ff; }
+        .et-hist .it .bullet {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--blue); flex: 0 0 auto;
+        }
+        .et-hist .it b { color: var(--ink-900); min-width: 120px; }
+        .et-hist .it span { color: var(--ink-400); }
+        .et-hist .it .by { margin-left: auto; color: var(--ink-400); font-size: 11.5px; }
+        .et-hist .it .del {
+            border: 0; background: none; color: var(--rose); cursor: pointer;
+            padding: 4px 6px; border-radius: 6px; opacity: .55;
+            transition: .15s;
+        }
+        .et-hist .it .del:hover { opacity: 1; background: #fff1f2; }
+
+        .et-banner {
+            margin: 0 0 14px; padding: 12px 16px;
+            border-radius: 14px;
+            background: #fff1f2; border: 1.5px solid #fecdd3;
+            color: var(--rose); font-size: 13px; display: none;
+        }
+        .et-banner.show { display: block; }
+        .et-banner .t { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+        .et-banner .l { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+        .et-banner a {
+            text-decoration: none; background: #fff;
+            border: 1px solid #fecdd3; border-radius: 999px;
+            padding: 4px 12px; color: var(--ink-900); font-size: 12px;
+        }
+        .et-banner a:hover { border-color: var(--rose); }
+        .et-banner a b { color: var(--rose); }
+
+        .et-mini { display: flex; margin-top: 4px; height: 7px; }
+        .et-mini i {
+            flex: 1; height: 7px; margin-right: -1px; background: #c9d4e8;
+            clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 0 100%, 4px 50%);
+        }
+
         @media(max-width: 1500px) { td.mois .q { display: none; } }
         @media(max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-        @media(max-width: 520px) { .kpis { grid-template-columns: 1fr; } .head h1 { font-size: 24px; } }
+        @media(max-width: 520px) {
+            .kpis { grid-template-columns: 1fr; }
+            .head h1 { font-size: 24px; }
+            .et-box { padding: 18px 16px; border-radius: 18px; }
+            .et-box h3 { font-size: 15px; }
+            .et-step { flex-basis: 130px; min-height: 50px; font-size: 11px; }
+        }
     </style>
 </head>
 <body>
@@ -612,6 +825,44 @@
     $b2bTypes   = array_values(array_intersect($types, $b2bTypes));
     $stdTypes   = array_values(array_diff($types, $b2bTypes));
     $faeByMonth = $faeByMonth ?? [];
+
+    $synthCurrent = [];
+    foreach ($types as $tItem) {
+        $isTB2b = in_array($tItem, $b2bTypes, true);
+        $sMap   = $saved->get($tItem);
+        $mVal   = [];
+        $mAtt   = [];
+        $sumVal = 0.0;
+        $sumAtt = 0.0;
+        for ($mm = 1; $mm <= 12; $mm++) {
+            $rowItem = $sMap ? $sMap->get($mm) : null;
+            $vAtt = $toNum($rowItem->mt_attachement ?? null);
+            $vVal = $isTB2b
+                ? ($toNum($rowItem->delta_lie ?? null) + $toNum($rowItem->delta_wsf ?? null))
+                : ($toNum($rowItem->montant_facture ?? null) + $toNum($rowItem->delta_vf ?? null));
+            $vAtt = round($vAtt, 2);
+            $vVal = round($vVal, 2);
+            $mAtt[] = $vAtt;
+            $mVal[] = $vVal;
+            $sumAtt += $vAtt;
+            $sumVal += $vVal;
+        }
+        $synthCurrent[$tItem] = [
+            'isB2b'    => $isTB2b,
+            'valide'   => $mVal,
+            'att'      => $mAtt,
+            'totalVal' => round($sumVal, 2),
+            'totalAtt' => round($sumAtt, 2),
+            'url'      => route('suivi.index', ['societe' => $societe, 'annee' => $annee, 'type' => $tItem]),
+        ];
+    }
+
+    $synthPayload = [
+        'societe' => $societe,
+        'annee'   => (int) $annee,
+        'types'   => array_values((array) $types),
+        'data'    => $synthCurrent,
+    ];
 
     $tot = ['att' => 0, 'mf' => 0, 'dv' => 0, 'lie' => 0, 'wsf' => 0, 'fae' => 0];
     foreach ($moisNoms as $m => $nom) {
@@ -642,6 +893,8 @@
     $dis = $canEdit ? '' : 'disabled';
 @endphp
 
+<script type="application/json" id="suiviSynthData">@json($synthPayload)</script>
+
 <div class="bg" aria-hidden="true"></div>
 
 @include('partials.topbar', ['active' => 'suivi', 'tbMax' => 2200])
@@ -662,6 +915,10 @@
                 @if($okT)
                     <a class="{{ $societe === 'tesseo' ? 'on' : '' }}" href="{{ route('suivi.index', ['societe' => 'tesseo', 'annee' => $annee, 'type' => $activeType]) }}"><i class="fa-solid fa-city"></i> Tisseo</a>
                 @endif
+                <span class="sp"></span>
+                <a class="btn-synth" href="{{ route('suivi.synthese', ['societe' => $societe, 'annee' => $annee, 'type' => $activeType]) }}" title="Ouvrir la page Synthèse VF &amp; Évolution mensuelle">
+                    <i class="fa-solid fa-coins"></i> Synthèse VF
+                </a>
             </div>
 
             <div class="seg">
@@ -729,6 +986,7 @@
 
     @if(\Illuminate\Support\Facades\Route::has('suivi.doublons'))
         <div class="dup-banner" id="dupBanner"></div>
+      
     @endif
 
     @if(session('success'))
@@ -750,6 +1008,17 @@
             <span><i class="fa-solid fa-keyboard"></i> Entrée = ligne suivante</span>
         </div>
     @endif
+
+    @php
+        $etapeData = \Illuminate\Support\Facades\Schema::hasTable('suivi_etapes')
+            ? [
+                'panel'  => \App\Http\Controllers\SuiviEtapeController::panel($societe, $activeType, (int) $annee),
+                'alerts' => \App\Http\Controllers\SuiviEtapeController::alerts($societe),
+            ]
+            : null;
+    @endphp
+
+    <div class="et-banner" id="etBanner"></div>
 
     <form method="POST" action="{{ $canEdit ? route('suivi.save') : '#' }}" autocomplete="off" id="suiviForm" data-b2b="{{ $isB2b ? 1 : 0 }}">
         @csrf
@@ -851,7 +1120,7 @@
                     @endphp
 
                     <tr class="q-{{ (int) ceil($m / 3) }} {{ $m > 1 && $m % 3 === 1 ? 'qs' : '' }} {{ $a !== null ? 'has' : '' }} {{ $hl === $m ? 'hit' : '' }}" data-row="{{ $m }}">
-                        <td class="mois">{{ $nom }} <span class="q">T{{ (int) ceil($m / 3) }}</span></td>
+                        <td class="mois{{ $etapeData ? ' et-click' : '' }}" @if($etapeData) data-etm="{{ $m }}" title="Cliquer pour suivre les étapes de ce mois" @endif>{{ $nom }} <span class="q">T{{ (int) ceil($m / 3) }}</span>@if($etapeData)<span class="et-tag" data-ett="{{ $m }}"></span><div class="et-mini" data-etf="{{ $m }}"></div>@endif</td>
 
                         <td class="gsep">
                             <input class="f m js-att" type="text" maxlength="100" placeholder="0,00 ou texte" name="rows[{{ $m }}][mt_attachement]" value="{{ old("rows.$m.mt_attachement", $raw($a)) }}" {{ $ro }}>
@@ -866,9 +1135,9 @@
                             <td class="num val js-val">{!! $mv !== null ? $nf($mv) : '<span class="dash">—</span>' !!}</td>
                             <td class="gsep auto"><span class="badge etat-auto" data-v="{{ $etatAuto }}">{{ $etatAuto !== '' ? $etatAuto : '—' }}</span></td>
 
-                            <td class="gsep"><input class="f" list="dl-delta" type="text" maxlength="50" placeholder="OUI / NON…" name="rows[{{ $m }}][mt_delta_facture]" value="{{ old("rows.$m.mt_delta_facture", $r->mt_delta_facture ?? '') }}" {{ $ro }}></td>
+                            <td class="gsep"><input class="f js-yn" list="dl-delta" type="text" maxlength="50" placeholder="OUI / NON…" name="rows[{{ $m }}][mt_delta_facture]" value="{{ $mdl }}" data-v="{{ strtoupper(trim((string) $mdl)) }}" {{ $ro }}></td>
                             <td><input class="f" type="text" name="rows[{{ $m }}][ref_facture_delta]" value="{{ old("rows.$m.ref_facture_delta", $r->ref_facture_delta ?? '') }}" {{ $ro }}></td>
-                            <td><input class="f" list="dl-delta" type="text" maxlength="50" placeholder="OUI / NON…" name="rows[{{ $m }}][mt_delta_wsf_facture]" value="{{ old("rows.$m.mt_delta_wsf_facture", $r->mt_delta_wsf_facture ?? '') }}" {{ $ro }}></td>
+                            <td><input class="f js-yn" list="dl-delta" type="text" maxlength="50" placeholder="OUI / NON…" name="rows[{{ $m }}][mt_delta_wsf_facture]" value="{{ $mdw }}" data-v="{{ strtoupper(trim((string) $mdw)) }}" {{ $ro }}></td>
                             <td><input class="f" type="text" name="rows[{{ $m }}][ref_facture_delta_wsf]" value="{{ old("rows.$m.ref_facture_delta_wsf", $r->ref_facture_delta_wsf ?? '') }}" {{ $ro }}></td>
 
                             <td class="gsep"><input class="f" type="text" name="rows[{{ $m }}][numero_commande]" value="{{ old("rows.$m.numero_commande", $r->numero_commande ?? '') }}" {{ $ro }}></td>
@@ -970,9 +1239,209 @@
 </div>
 @endif
 
+@if($etapeData)
+<div class="et-back" id="etBack" aria-hidden="true">
+    <div class="et-box" role="dialog" aria-label="Suivi des étapes">
+        <h3>
+            <i class="fa-solid fa-route"></i>
+            <span id="etTitle"></span>
+            <button type="button" class="x" id="etClose" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button>
+        </h3>
+        <div class="et-sit" id="etSit"></div>
+
+        <label class="et-label">Parcours de la facture</label>
+        <div class="et-flow" id="etFlow"></div>
+
+        <label class="et-label" id="etChoixLabel">Où est la facture ? (ajouter une étape)</label>
+        <div class="et-choix" id="etChoix"></div>
+
+        <label class="et-label" for="etDate">Date du changement</label>
+        <input type="date" id="etDate">
+
+        <div class="et-hist" id="etHist"></div>
+    </div>
+</div>
+@php
+    $etapeConfig = [
+        'store'   => route('suivi.etape.store'),
+        'destroy' => route('suivi.etape.destroy', ['id' => 0]),
+        'societe' => $societe,
+        'type'    => $activeType,
+        'annee'   => (int) $annee,
+        'etapes'  => \App\Http\Controllers\SuiviEtapeController::ETAPES,
+        'seuil'   => \App\Http\Controllers\SuiviEtapeController::SEUIL,
+        'mois'    => array_values($moisNoms),
+        'panel'   => $etapeData['panel'],
+        'alerts'  => $etapeData['alerts'],
+        'canEdit' => (bool) $canEdit,
+        'base'    => route('suivi.index'),
+    ];
+@endphp
 <script>
 (function () {
-    var URL_SEARCH = @json(\Illuminate\Support\Facades\Route::has('suivi.search') ? route('suivi.search') : null);
+    var C = @json($etapeConfig);
+    var banner = document.getElementById('etBanner'), back = document.getElementById('etBack');
+    var flow = document.getElementById('etFlow'), dt = document.getElementById('etDate');
+    var choix = document.getElementById('etChoix'), choixLabel = document.getElementById('etChoixLabel');
+    var sit = document.getElementById('etSit'), hist = document.getElementById('etHist'), title = document.getElementById('etTitle');
+    var tokenEl = document.querySelector('#suiviForm input[name=_token]');
+    var token = tokenEl ? tokenEl.value : '';
+    var cur = null;
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+
+    function renderBanner() {
+        if (!C.alerts.length) { banner.className = 'et-banner'; banner.innerHTML = ''; return; }
+        var h = '<div class="t"><i class="fa-solid fa-triangle-exclamation"></i> ' + C.alerts.length + ' facture' + (C.alerts.length > 1 ? 's' : '') + ' sans changement d’étape depuis ' + C.seuil + ' jours ou plus</div><div class="l">';
+        C.alerts.forEach(function (a) {
+            var url = C.base + '?societe=' + encodeURIComponent(C.societe) + '&annee=' + a.annee + '&type=' + encodeURIComponent(a.type);
+            h += '<a href="' + url + '">' + esc(a.type) + ' · ' + esc(a.nom) + ' ' + a.annee + ' — ' + esc(a.etape) + ' <b>' + a.days + ' j</b></a>';
+        });
+        banner.innerHTML = h + '</div>';
+        banner.className = 'et-banner show';
+    }
+
+    function parcours(s) {
+        function cle(x) { return String(x.date).split('/').reverse().join('-'); }
+        var h = ((s && s.history) || []).slice().sort(function (a, b) { return cle(a).localeCompare(cle(b)) || a.id - b.id; });
+        var list = [{ etape: 'En cours', date: '' }].concat(h);
+        return list.map(function (x, i) {
+            var k = i < list.length - 1 || x.etape === 'Clos' ? 'done' : (s && s.alert ? 'late' : 'now');
+            return { etape: x.etape, date: x.date, k: k };
+        });
+    }
+
+    var palette = ['#1d4ed8', '#b45309', '#7e22ce', '#0e7490', '#be185d', '#4d7c0f', '#4338ca', '#78350f'];
+    function couleur(etape) {
+        if (etape === 'Clos') return '#047857';
+        var i = C.etapes.filter(function (e) { return e !== 'Clos' && e !== 'En cours'; }).indexOf(etape);
+        return i < 0 ? '#475569' : palette[i % palette.length];
+    }
+
+    function renderMini(m) {
+        var box = document.querySelector('[data-etf="' + m + '"]');
+        if (!box) return;
+        box.innerHTML = parcours(C.panel[m]).map(function (x) { return '<i style="background:' + couleur(x.etape) + '" title="' + esc(x.etape) + '"></i>'; }).join('');
+    }
+
+    function renderTags() {
+        for (var m = 1; m <= 12; m++) {
+            var t = document.querySelector('[data-ett="' + m + '"]'), s = C.panel[m];
+            if (!t) continue;
+            renderMini(m);
+            t.style.color = t.style.borderColor = ''; t.style.background = '';
+            if (!s || !s.etape) { t.className = 'et-tag'; t.textContent = '+ étape'; continue; }
+            if (s.etape === 'Clos') { t.className = 'et-tag c'; t.textContent = 'Clos ✓'; }
+            else if (s.alert) { t.className = 'et-tag w'; t.textContent = '⚠ ' + s.etape.replace('Chez ', '') + ' · ' + s.days + ' j'; }
+            else { t.className = 'et-tag'; t.style.color = '#fff'; t.style.background = t.style.borderColor = couleur(s.etape); t.textContent = s.etape.replace('Chez ', '') + ' · ' + s.days + ' j'; }
+        }
+    }
+
+    function renderModal() {
+        var s = C.panel[cur] || { etape: '', history: [] };
+        title.textContent = C.mois[cur - 1] + ' ' + C.annee + ' · ' + C.type;
+
+        flow.innerHTML = parcours(s).map(function (x) {
+            var cls = 'et-step ' + (x.k === 'now' ? 'now' : (x.k === 'late' ? 'late' : ''));
+            return '<div class="' + cls + '" style="background:' + couleur(x.etape) + '">'
+                 + '<span>' + (x.k === 'done' ? '✓ ' : x.k === 'late' ? '⚠ ' : '') + esc(x.etape) + '</span>'
+                 + (x.date ? '<small>' + esc(x.date) + '</small>' : '')
+                 + '</div>';
+        }).join('');
+
+        if (C.canEdit) {
+            choix.innerHTML = C.etapes.map(function (e, i) {
+                return '<button type="button" data-step="' + i + '" style="border-color:' + couleur(e) + ';color:' + couleur(e) + '">+ ' + esc(e) + '</button>';
+            }).join('');
+        } else {
+            choix.innerHTML = '';
+        }
+        choixLabel.style.display = C.canEdit ? '' : 'none';
+        dt.disabled = !C.canEdit;
+
+        requestAnimationFrame(function () { flow.scrollLeft = flow.scrollWidth; });
+        dt.value = today(); dt.max = today();
+
+        var sitHtml = '';
+        if (!s.etape) {
+            sit.className = 'et-sit';
+            sitHtml = '<span class="et-dot"></span><span>Aucune étape enregistrée pour ce mois.</span>';
+        } else if (s.etape === 'Clos') {
+            sit.className = 'et-sit ok';
+            sitHtml = '<span class="et-dot"></span><span><b>Clos</b> — dossier finalisé</span>'
+                    + '<span class="et-meta"><span>📅 ' + esc(s.date) + '</span><span>⏱ ' + s.days + ' j</span></span>';
+        } else if (s.alert) {
+            sit.className = 'et-sit warn';
+            sitHtml = '<span class="et-dot"></span><span><b>' + esc(s.etape) + '</b> — sans changement depuis le ' + esc(s.date) + '</span>'
+                    + '<span class="et-meta"><span>⏱ ' + s.days + ' j</span><span>seuil ' + C.seuil + ' j</span></span>';
+        } else {
+            sit.className = 'et-sit';
+            sitHtml = '<span class="et-dot"></span><span><b>' + esc(s.etape) + '</b> depuis le ' + esc(s.date) + '</span>'
+                    + '<span class="et-meta"><span>⏱ ' + s.days + ' j</span></span>';
+        }
+        sit.innerHTML = sitHtml;
+
+        var h = '';
+        if (s.history.length) {
+            h = '<label class="et-label" style="margin-top:0">Historique</label>';
+            s.history.forEach(function (x) {
+                h += '<div class="it">'
+                   + '<span class="bullet" style="background:' + couleur(x.etape) + '"></span>'
+                   + '<b>' + esc(x.etape) + '</b>'
+                   + '<span>' + esc(x.date) + '</span>'
+                   + '<span class="by">' + esc(x.by || '') + '</span>'
+                   + (C.canEdit ? '<button type="button" class="del" data-del="' + x.id + '" title="Supprimer cette ligne"><i class="fa-solid fa-trash"></i></button>' : '')
+                   + '</div>';
+            });
+        }
+        hist.innerHTML = h;
+    }
+
+    function openM(m) { cur = m; renderModal(); back.classList.add('show'); }
+    function closeM() { back.classList.remove('show'); cur = null; }
+
+    function send(url, method, payload) {
+        var opt = { method: method, headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } };
+        if (payload) opt.body = JSON.stringify(payload);
+        return fetch(url, opt).then(function (r) {
+            if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || ('Erreur ' + r.status)); });
+            return r.json();
+        }).then(function (j) { C.panel[j.mois] = j.month; C.alerts = j.alerts; renderTags(); renderBanner(); if (cur) renderModal(); });
+    }
+
+    document.addEventListener('click', function (e) {
+        var c = e.target.closest('td.mois[data-etm]');
+        if (c) { openM(parseInt(c.getAttribute('data-etm'), 10)); return; }
+        if (e.target === back || e.target.closest('#etClose')) { closeM(); return; }
+        var x = e.target.closest('[data-del]');
+        if (x && confirm('Supprimer cette ligne de l’historique ?')) {
+            send(C.destroy.replace(/\/0$/, '/' + x.getAttribute('data-del')), 'DELETE').catch(function (err) { alert(err.message); });
+        }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) closeM(); });
+
+    choix.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-step]');
+        if (!btn || !cur || !C.canEdit) return;
+        var etape = C.etapes[parseInt(btn.getAttribute('data-step'), 10)];
+        var date = dt.value || today();
+        if (!confirm('Ajouter « ' + etape + ' » à la date du ' + date.split('-').reverse().join('/') + ' ?')) return;
+        send(C.store, 'POST', { societe: C.societe, type: C.type, annee: C.annee, mois: cur, etape: etape, date: date })
+            .catch(function (err) { alert(err.message); renderModal(); });
+    });
+
+    renderTags(); renderBanner();
+})();
+</script>
+@endif
+
+@php
+    $searchUrl = \Illuminate\Support\Facades\Route::has('suivi.search') ? route('suivi.search') : null;
+@endphp
+<script>
+(function () {
+    var URL_SEARCH = @json($searchUrl);
     var SOC = @json($societe);
     var openBtn = document.getElementById('openSearch');
     var back = document.getElementById('sxBack');
@@ -1189,8 +1658,16 @@
     });
 
     document.querySelectorAll('input.f:not([readonly]), select.f:not([disabled])').forEach(function (el) {
-        el.addEventListener('input', function () { markChanged(el); if (el.classList.contains('m')) recalc(); });
-        el.addEventListener('change', function () { if (el.tagName === 'SELECT') el.dataset.v = el.value; markChanged(el); });
+        el.addEventListener('input', function () {
+            if (el.classList.contains('js-yn')) el.dataset.v = el.value.trim().toUpperCase();
+            markChanged(el);
+            if (el.classList.contains('m')) recalc();
+        });
+        el.addEventListener('change', function () {
+            if (el.tagName === 'SELECT') el.dataset.v = el.value;
+            if (el.classList.contains('js-yn')) el.dataset.v = el.value.trim().toUpperCase();
+            markChanged(el);
+        });
     });
 
     if (form) {
@@ -1220,16 +1697,32 @@
 </script>
 
 @if(\Illuminate\Support\Facades\Route::has('suivi.doublons'))
+@php
+    $doublonsUrl    = route('suivi.doublons');
+    $doublonsAccept = \Illuminate\Support\Facades\Route::has('suivi.doublons.accept') ? route('suivi.doublons.accept') : null;
+    $doublonsRevoke = \Illuminate\Support\Facades\Route::has('suivi.doublons.revoke') ? route('suivi.doublons.revoke') : null;
+    $anneeInt = (int) $annee;
+@endphp
 <script>
 (function () {
-    var URL_DUP = @json(route('suivi.doublons'));
-    var SOC = @json($societe), TYPE = @json($activeType), ANNEE = @json((int) $annee);
+    var URL_DUP = @json($doublonsUrl);
+    var URL_ACC = @json($doublonsAccept);
+    var URL_REV = @json($doublonsRevoke);
+    var CAN_EDIT = @json((bool) $canEdit);
+    var SOC = @json($societe), TYPE = @json($activeType), ANNEE = @json($anneeInt);
+    var TYPE_UP = String(TYPE).toUpperCase();
     var MOIS = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
     var form = document.getElementById('suiviForm');
     var B2B = form && form.dataset.b2b === '1';
     var inputs = [].slice.call(document.querySelectorAll('input.f[name*="[ref_facture_"]'));
     var banner = document.getElementById('dupBanner');
+    var okBox = document.getElementById('dupOk');
+    var tokenEl = document.querySelector('#suiviForm input[name=_token]');
+    var token = tokenEl ? tokenEl.value : '';
     var IDX = {};
+    var ACC = {};    // code => liste des emplacements acceptés (null = ancienne acceptation : tout accepté)
+    var LAST = {};   // dernier regroupement calculé : code => groupe
+    var canAct = !!(CAN_EDIT && URL_ACC && URL_REV);
 
     var FIELD_LABELS = {
         ref_facture_90: 'Réf. facture 90 %',
@@ -1256,23 +1749,73 @@
     function monthOf(inp) { var m = /^rows\[(\d+)\]/.exec(inp.name); return m ? parseInt(m[1], 10) : 0; }
     function colOf(inp) { var m = /\[([^\]]+)\]$/.exec(inp.name); return m ? m[1] : ''; }
     function fieldLabelOf(inp) { var k = colOf(inp); return FIELD_LABELS[k] ? FIELD_LABELS[k] : ''; }
+    function hasAcc(code) { return Object.prototype.hasOwnProperty.call(ACC, code); }
 
-    function renderBanner(liveCodes) {
-        if (!banner) return;
-        banner.innerHTML = '';
+    function setAccepted(obj) {
+        ACC = {};
+        if (!obj || Array.isArray(obj)) return;
+        Object.keys(obj).forEach(function (c) {
+            ACC[String(c).toUpperCase()] = obj[c];
+        });
+    }
 
+    /* Un code est accepté seulement si TOUS ses emplacements actuels étaient déjà acceptés.
+       Un nouvel emplacement (3e fois, etc.) => l'alerte revient. */
+    function covered(code, keys) {
+        if (!hasAcc(code)) return false;
+        var ok = ACC[code];
+        if (ok === null || ok === undefined) return true;
+        return keys.every(function (k) { return ok.indexOf(k) > -1; });
+    }
+
+    /* ---------- Appels serveur : accepter / annuler ---------- */
+    function call(method, url, payload) {
+        return fetch(url, {
+            method: method,
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-TOKEN': token,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(payload)
+        }).then(function (r) {
+            if (!r.ok) throw new Error('Erreur ' + r.status);
+            return r.json();
+        }).then(function (d) {
+            if (d && d.ok) { setAccepted(d.accepted); check(); }
+        }).catch(function (err) { window.alert(err.message ? err.message : 'Erreur réseau.'); });
+    }
+
+    function accept(code) {
+        var g = LAST[code];
+        if (!g) return;
+        if (!window.confirm('Accepter le doublon *' + code + ' ?\n\nIl ne sera plus signalé tant qu’il reste tel quel. Si une nouvelle référence avec les mêmes 4 derniers chiffres apparaît, l’alerte reviendra.')) return;
+        call('POST', URL_ACC, { societe: SOC, code: code, keys: g.keys });
+    }
+
+    function revoke(code) {
+        if (!window.confirm('Annuler l’acceptation du doublon *' + code + ' ? L’alerte réapparaîtra.')) return;
+        call('DELETE', URL_REV, { societe: SOC, code: code });
+    }
+
+    /* ---------- Regroupement des doublons par code ---------- */
+    function collectGroups(liveCodes) {
         var allCodes = {};
-        Object.keys(IDX).forEach(function (c) { allCodes[c] = true; });
+        Object.keys(IDX).forEach(function (c) { allCodes[c.toUpperCase()] = true; });
         Object.keys(liveCodes).forEach(function (c) { allCodes[c] = true; });
 
-        var chips = [];
+        var groups = [];
 
         Object.keys(allCodes).forEach(function (code) {
             var locs = [];
+            var idxList = IDX[code] ? IDX[code] : (IDX[code.toLowerCase()] ? IDX[code.toLowerCase()] : []);
 
-            (IDX[code] ? IDX[code] : []).forEach(function (l) {
-                if (!(String(l.type).toUpperCase() === TYPE && parseInt(l.annee, 10) === ANNEE)) {
+            idxList.forEach(function (l) {
+                if (!(String(l.type).toUpperCase() === TYPE_UP && parseInt(l.annee, 10) === ANNEE)) {
                     locs.push({
+                        key: String(l.type).toUpperCase() + '|' + l.annee + '|' + l.mois + '|' + l.col,
                         label: l.type + ' · ' + l.moisNom + ' ' + l.annee + ' (' + l.label + ')',
                         url: l.url,
                         el: null,
@@ -1285,6 +1828,7 @@
                 if (last4(inp.value) === code) {
                     var m = monthOf(inp);
                     locs.push({
+                        key: TYPE_UP + '|' + ANNEE + '|' + m + '|' + colOf(inp),
                         label: TYPE + ' · ' + MOIS[m] + ' ' + ANNEE + ' (' + fieldLabelOf(inp) + ')',
                         url: '#',
                         el: inp,
@@ -1297,39 +1841,99 @@
 
             var otherPageLocs = locs.filter(function (l) { return !l.isCurrentPage; });
             var samePageLocs  = locs.filter(function (l) { return l.isCurrentPage; });
-            var targetsToShow = (samePageLocs.length === 1 && otherPageLocs.length >= 1) ? otherPageLocs : locs;
+            var targets = (samePageLocs.length === 1 && otherPageLocs.length >= 1) ? otherPageLocs : locs;
 
-            targetsToShow.forEach(function (t) {
-                chips.push({ code: code, target: t });
+            groups.push({
+                code: code,
+                targets: targets,
+                keys: locs.map(function (l) { return l.key; })
             });
         });
 
-        if (!chips.length) {
+        return groups;
+    }
+
+    /* ---------- Bandeau rouge : doublons NON acceptés ---------- */
+    function renderBanner(groups) {
+        if (!banner) return;
+        banner.innerHTML = '';
+
+        if (!groups.length) {
             banner.classList.remove('show');
             return;
         }
 
         banner.appendChild(el('span', '', '⚠ Doublon :'));
 
-        chips.forEach(function (item) {
-            var a = el('a', 'dup-chip');
-            a.href = item.target.url ? item.target.url : '#';
-            a.appendChild(el('b', '', '*' + item.code));
-            a.appendChild(document.createTextNode(' → ' + item.target.label + ' ↗'));
-            a.addEventListener('click', function (e) {
-                e.preventDefault();
-                if (item.target.el) {
-                    item.target.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    item.target.el.focus();
-                    item.target.el.select();
-                } else if (item.target.url) {
-                    window.location.href = item.target.url;
-                }
+        groups.forEach(function (g) {
+            var box = el('span', 'dup-grp');
+
+            g.targets.forEach(function (t) {
+                var a = el('a', 'dup-chip');
+                a.href = t.url ? t.url : '#';
+                a.appendChild(el('b', '', '*' + g.code));
+                a.appendChild(document.createTextNode(' → ' + t.label + ' ↗'));
+                a.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    if (t.el) {
+                        t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        t.el.focus();
+                        t.el.select();
+                    } else if (t.url) {
+                        window.location.href = t.url;
+                    }
+                });
+                box.appendChild(a);
             });
-            banner.appendChild(a);
+
+            // Déjà accepté avant, mais une nouvelle occurrence est apparue
+            if (hasAcc(g.code)) {
+                box.appendChild(el('span', '', '(nouvelle occurrence)'));
+            }
+
+            if (canAct) {
+                var ok = el('button', 'dup-accept', '✓ Accepter *' + g.code);
+                ok.type = 'button';
+                ok.title = 'Ce doublon est voulu : ne plus le signaler';
+                ok.addEventListener('click', function () { accept(g.code); });
+                box.appendChild(ok);
+            }
+
+            banner.appendChild(box);
         });
 
         banner.classList.add('show');
+    }
+
+    /* ---------- Ligne verte : doublons acceptés (avec annulation) ---------- */
+    function renderOk(groups) {
+        if (!okBox) return;
+        okBox.innerHTML = '';
+
+        if (!groups.length) {
+            okBox.classList.remove('show');
+            return;
+        }
+
+        okBox.appendChild(el('span', '', '✓ Doublons acceptés :'));
+
+        groups.forEach(function (g) {
+            var chip = el('span', 'dup-ok-chip');
+            chip.title = g.targets.map(function (t) { return t.label; }).join(' | ');
+            chip.appendChild(el('b', '', '*' + g.code));
+
+            if (canAct) {
+                var x = el('button', '', '✕');
+                x.type = 'button';
+                x.title = 'Annuler l’acceptation (l’alerte reviendra)';
+                x.addEventListener('click', function () { revoke(g.code); });
+                chip.appendChild(x);
+            }
+
+            okBox.appendChild(chip);
+        });
+
+        okBox.classList.add('show');
     }
 
     function check() {
@@ -1344,12 +1948,22 @@
             }
         });
 
+        var groups = collectGroups(liveCodes);
+        var accOk = {};
+        LAST = {};
+        groups.forEach(function (g) {
+            LAST[g.code] = g;
+            if (covered(g.code, g.keys)) accOk[g.code] = true;
+        });
+
         var count = 0;
         inputs.forEach(function (i) {
             var n = last4(i.value), msgs = [];
-            if (n) {
-                (IDX[n] ? IDX[n] : []).forEach(function (l) {
-                    if (!(String(l.type).toUpperCase() === TYPE && parseInt(l.annee, 10) === ANNEE)) {
+            // un doublon accepté (sans nouvelle occurrence) n'est plus un doublon
+            if (n && !accOk[n]) {
+                var list = IDX[n] ? IDX[n] : [];
+                list.forEach(function (l) {
+                    if (!(String(l.type).toUpperCase() === TYPE_UP && parseInt(l.annee, 10) === ANNEE)) {
                         msgs.push(l.type + ' · ' + l.moisNom + ' ' + l.annee + ' (' + l.label + ')');
                     }
                 });
@@ -1365,7 +1979,9 @@
             if (d) count++;
         });
 
-        renderBanner(liveCodes);
+        renderBanner(groups.filter(function (g) { return !accOk[g.code]; }));
+        renderOk(groups.filter(function (g) { return accOk[g.code]; }));
+
         return count;
     }
 
@@ -1382,7 +1998,13 @@
 
     fetch(URL_DUP + '?societe=' + encodeURIComponent(SOC), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
-        .then(function (d) { if (d && d.ok) { IDX = d.index ? d.index : {}; check(); } })
+        .then(function (d) {
+            if (d && d.ok) {
+                IDX = d.index ? d.index : {};
+                setAccepted(d.accepted);
+                check();
+            }
+        })
         .catch(function () {});
 })();
 </script>

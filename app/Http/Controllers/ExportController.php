@@ -235,7 +235,7 @@ class ExportController extends Controller
                 'row_count' => 0,
                 'total' => 0,
                 'total_brut' => 0,
-                'cq' => null,
+                // Ne pas envoyer NULL : la migration définit cq à 100 par défaut.
                 'mt_facture' => null,
             ]);
 
@@ -428,7 +428,8 @@ class ExportController extends Controller
             : (float) str_replace(',', '.', $data['cq']);
 
         if ($batch->type === 'PRESTA') {
-            $cqVal = null;
+            // PRESTA n'utilise pas de CQ spécifique : conserver la valeur par défaut.
+            $cqVal = 100;
         }
 
         $mtFacVal = ($data['mt_facture'] ?? '') === ''
