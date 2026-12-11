@@ -9,6 +9,7 @@ use App\Http\Controllers\SuiviController;
 use App\Http\Controllers\SuiviEtapeController;
 use App\Http\Controllers\Utilisateur\AccueilController;
 use App\Http\Controllers\SuiviSearchController;
+use App\Http\Controllers\PttController;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -29,6 +30,18 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Les utilisateurs voient uniquement le dashboard (6 cartes + courbe).
     Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');
 
+    // Consultation, synthèse, recherche et téléchargement des fichiers PTT.
+    Route::get('/ptt', [PttController::class, 'index'])->name('ptt.index');
+    Route::get('/ptt/synthese', [PttController::class, 'synthese'])->name('ptt.synthese');
+    Route::get('/ptt/synthese/sum', [PttController::class, 'syntheseSum'])->name('ptt.synthese.sum');
+    Route::get('/ptt/synthese/values', [PttController::class, 'syntheseValues'])->name('ptt.synthese.values');
+    Route::get('/ptt/synthese/search', [PttController::class, 'syntheseSearch'])->name('ptt.synthese.search');
+    Route::get('/ptt/synthese/export', [PttController::class, 'syntheseExport'])->name('ptt.synthese.export');
+    Route::get('/ptt/{id}/values', [PttController::class, 'values'])->whereNumber('id')->name('ptt.values');
+    Route::get('/ptt/{id}/download', [PttController::class, 'download'])->whereNumber('id')->name('ptt.download');
+    Route::get('/ptt/{id}/sum', [PttController::class, 'sumColumns'])->whereNumber('id')->name('ptt.sum');
+    Route::get('/ptt/{id}/sum-columns', [PttController::class, 'sumColumns'])->whereNumber('id')->name('ptt.sumColumns');
+
     // Administration des comptes : ADMIN uniquement.
     Route::middleware(['access:admin', 'ionos.sync'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/utilisateurs', [AdminUserController::class, 'index'])->name('users.index');
@@ -38,9 +51,24 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::patch('/utilisateurs/{user}/password', [AdminUserController::class, 'resetPassword'])->name('users.password');
     });
 
+    // Gestion des exports (import, calculs CQ/MT facturé, consultation et téléchargement) :
+    // Sans 'ionos.sync' pour éviter le blocage et le timeout sur les gros fichiers RACC.
+    Route::middleware(['access:admin'])->group(function () {
+        Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
+        Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
+        Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
+        Route::get('/exports/{batch}/original', [ExportController::class, 'downloadOriginal'])->whereNumber('batch')->name('exports.original');
+    });
+
     // Actions sensibles et archives : ADMIN uniquement.
-    // 'ionos.sync' : chaque modification (import, CQ / MT facturé) est envoyée vers IONOS.
+    // 'ionos.sync' : synchronisation des modifications vers IONOS.
     Route::middleware(['access:admin', 'ionos.sync'])->group(function () {
+        // Import et suppression PTT : ADMIN uniquement.
+        Route::post('/ptt/import', [PttController::class, 'store'])->name('ptt.store');
+        Route::post('/ptt/{id}/montant', [PttController::class, 'setMontant'])->whereNumber('id')->name('ptt.setMontant');
+        Route::post('/ptt/{id}/set-montant', [PttController::class, 'setMontant'])->whereNumber('id')->name('ptt.montant');
+        Route::delete('/ptt/{id}', [PttController::class, 'destroy'])->whereNumber('id')->name('ptt.destroy');
+
         // Suivi mensuel (RACC / SAV / PRESTA / B2B) : ADMIN uniquement.
         Route::get('/suivi', [SuiviController::class, 'index'])->name('suivi.index');
         Route::post('/suivi', [SuiviController::class, 'save'])->name('suivi.save');
@@ -56,13 +84,10 @@ Route::middleware(['auth', 'access'])->group(function () {
 
         // Recherche globale (montants, FAE, DELTA VF, factures, commandes, textes) dans le suivi mensuel.
         Route::get('/suivi-recherche', [SuiviController::class, 'search'])->name('suivi.search');
+
         // Suivi des étapes (chez Kyntus / chez Bytel / clos) avec historique et alerte.
         Route::post('/suivi-etape', [SuiviEtapeController::class, 'store'])->name('suivi.etape.store');
         Route::delete('/suivi-etape/{id}', [SuiviEtapeController::class, 'destroy'])->whereNumber('id')->name('suivi.etape.destroy');
-        Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
-        Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
-        Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
-        Route::get('/exports/{batch}/original', [ExportController::class, 'downloadOriginal'])->whereNumber('batch')->name('exports.original');
 
         // Doublons de références de factures : détection + acceptation (ne plus signaler) / annulation.
         Route::get('/suivi-doublons', [SuiviSearchController::class, 'doublons'])->name('suivi.doublons');

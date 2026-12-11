@@ -733,7 +733,7 @@
                     </div>
                     <span class="formats-pill">Formats acceptés : .xlsx, .xls, .csv, .txt</span>
                 </div>
-                <form id="import-form" action="{{ url('/exports') }}" method="POST" enctype="multipart/form-data">
+                <form id="import-form" action="{{ route('exports.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="societe" value="{{ $societe }}">
                     <div class="import-grid">
@@ -1238,7 +1238,21 @@
             ['dragleave', 'drop'].forEach((ev) => { picker.addEventListener(ev, () => picker.classList.remove('dragover')); });
             picker.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files && e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; syncFile(); } });
         }
-        if (importForm && overlay) { importForm.addEventListener('submit', () => { if (fileInput && fileInput.files && fileInput.files.length) overlay.classList.add('active'); }); }
+        if (importForm && overlay) {
+            importForm.addEventListener('submit', () => {
+                if (fileInput && fileInput.files && fileInput.files.length) {
+                    overlay.classList.add('active');
+                    const submitBtn = importForm.querySelector('button[type="submit"]');
+                    if (submitBtn) submitBtn.disabled = true;
+                }
+            });
+
+            window.addEventListener('pageshow', () => {
+                overlay.classList.remove('active');
+                const submitBtn = importForm.querySelector('button[type="submit"]');
+                if (submitBtn) submitBtn.disabled = false;
+            });
+        }
 
         const rows = Array.from(document.querySelectorAll('.js-hist-row'));
         const searchIn = document.getElementById('hist-search');

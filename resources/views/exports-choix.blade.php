@@ -74,6 +74,8 @@
         .soc.locked::after{display:none}
         .soc.locked .soc-ico{background:#cbd5e1;box-shadow:none}
         .soc.locked .open{background:#e2e8f0;color:#94a3b8;box-shadow:none}
+        .soc.ptt{--s1:#b45309;--s2:#f59e0b;--ss:#fff7ed}
+        .soc-grid .soc.wide{grid-column:1/-1}
         .footer{margin-top:0;text-align:center;font-size:11.5px;color:var(--ink-400);font-family:'JetBrains Mono',monospace;letter-spacing:.6px}
 
         @media(max-width:760px){.shell{padding:12px 12px 40px}.soc-grid{grid-template-columns:1fr}.nav{display:none}.chip.hide-sm{display:none}}
@@ -122,6 +124,14 @@
     } catch (\Throwable $e) {
         // table absente : on affiche simplement "—"
     }
+    $canPtt = $user && $user->is_active && in_array($user->role, ['admin', 'viewer'], true);
+    $pttCount = 0; $pttLast = null;
+    if ($canPtt) {
+        try {
+            $pttCount = (int) \Illuminate\Support\Facades\DB::table('ptt_batches')->count();
+            $pttLast = \Illuminate\Support\Facades\DB::table('ptt_batches')->max('created_at');
+        } catch (\Throwable $e) {}
+    }
     $lastAny = collect($last)->filter()->sort()->last();
     $nbAccess = (int) $canKyntus + (int) $canTesseo;
     $fmt = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d/m/Y à H:i') : '—';
@@ -146,6 +156,9 @@
             @endif
             @if($canTesseo)
                 <a href="{{ route('exports.index', ['societe' => 'tesseo']) }}"><i class="fa-solid fa-city"></i> Tisseo</a>
+            @endif
+            @if($canPtt)
+                <a href="{{ route('ptt.index') }}"><i class="fa-solid fa-file-invoice-dollar"></i> PTT</a>
             @endif
             @if($isAdmin)
                 <a href="{{ route('suivi.index', ['societe' => $canKyntus ? 'kyntus' : 'tesseo']) }}"><i class="fa-solid fa-table-list"></i> Suivi mensuel</a>
@@ -207,6 +220,26 @@
                 </div>
             @endif
         @endforeach
+
+        @if($canPtt)
+            <a class="soc ptt wide rise" style="--d:260ms" href="{{ route('ptt.index') }}">
+                <div class="soc-top">
+                    <span class="soc-ico"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                    <span class="access on"><i class="fa-solid fa-circle-check"></i> Accès autorisé</span>
+                </div>
+                <h2>PTT</h2>
+                <p class="soc-desc">Exports PTT par mois : injection, consultation, recherche exacte et montants.</p>
+                <div class="soc-meta">
+                    <span><i class="fa-solid fa-file-import"></i> {{ $pttCount }} export(s)</span>
+                    <span><i class="fa-solid fa-calendar-days"></i> Classement par mois</span>
+                    <span><i class="fa-solid fa-magnifying-glass"></i> Recherche exacte</span>
+                </div>
+                <div class="soc-foot">
+                    <span class="last">Dernier import : <b>{{ $fmt($pttLast) }}</b></span>
+                    <span class="open">Ouvrir <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+            </a>
+        @endif
     </section>
     </div>
 
