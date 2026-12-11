@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use SimpleXMLElement;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use ZipArchive;
+use RuntimeException;
+use Throwable;
 
 class PttController extends Controller
 {
@@ -402,107 +402,163 @@ class PttController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // 500 MB côté Laravel. PHP / Nginx / Apache doivent aussi autoriser cette taille.
         $request->validate([
             'mois' => ['required', 'regex:/^\d{4}-\d{2}$/'],
-            'file' => ['required', 'file', 'max:102400'],
+            'file' => ['required', 'file', 'max:512000'],
             'montant_col' => ['nullable', 'string', 'max:191'],
         ]);
+
+        @set_time_limit(0);
+        @ini_set('max_execution_time', '0');
 
         $mois = (string) $request->input('mois');
         /** @var UploadedFile $file */
         $file = $request->file('file');
         $requestedMontantCol = trim((string) $request->input('montant_col', ''));
+        $storedPath = null;
 
-        [$headers, $records] = $this->parseUploadedFile($file);
-
-        if (empty($headers) || empty($records)) {
-            return back()->withErrors([
-                'file' => 'Le fichier importé est vide ou illisible.',
-            ]);
-        }
-
-        $montantCol = $this->resolveMontantColumn($headers, $requestedMontantCol);
-        $storedPath = $file->store('ptt/' . $mois, 'local');
-
-        $batchId = DB::transaction(function () use ($mois, $file, $storedPath, $headers, $records, $montantCol) {
-            $now = now();
-            $batchPayload = [
-                'mois' => $mois,
-                'original_filename' => $file->getClientOriginalName(),
-                'montant_column' => $montantCol,
-                'total_montant' => 0,
-                'headers' => json_encode($headers, JSON_UNESCAPED_UNICODE),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
-
-            if (Schema::hasColumn('ptt_batches', 'stored_path')) {
-                $batchPayload['stored_path'] = $storedPath;
-            } elseif (Schema::hasColumn('ptt_batches', 'file_path')) {
-                $batchPayload['file_path'] = $storedPath;
-            } elseif (Schema::hasColumn('ptt_batches', 'path')) {
-                $batchPayload['path'] = $storedPath;
+        try {
+            $storedPath = $file->store('ptt/' . $mois, 'local');
+            if (!$storedPath) {
+                throw new RuntimeException('Impossible de sauvegarder le fichier importé.');
             }
 
-            if (Schema::hasColumn('ptt_batches', 'disk')) {
-                $batchPayload['disk'] = 'local';
+            $absolutePath = Storage::disk('local')->path($storedPath);
+            [$headers, $records] = $this->openImportStream($absolutePath, strtolower($file->getClientOriginalExtension()));
+
+            if (empty($headers)) {
+                throw new RuntimeException('Aucune ligne d’en-tête valide (au moins deux cellules non vides) n’a été trouvée.');
             }
 
-            if (Schema::hasColumn('ptt_batches', 'rows_count')) {
-                $batchPayload['rows_count'] = count($records);
-            } elseif (Schema::hasColumn('ptt_batches', 'row_count')) {
-                $batchPayload['row_count'] = count($records);
-            }
+            $montantCol = $this->resolveMontantColumn($headers, $requestedMontantCol);
+            $withRowsCount = Schema::hasColumn('ptt_batches', 'rows_count');
+            $withRowCount = !$withRowsCount && Schema::hasColumn('ptt_batches', 'row_count');
 
-            $batchId = DB::table('ptt_batches')->insertGetId($batchPayload);
-            $fk = $this->batchFk();
-
-            $totalMontant = 0.0;
-            $chunk = [];
-            $withSearch = $this->hasSearchText();
-
-            foreach ($records as $idx => $assoc) {
-                $amount = $montantCol !== null ? $this->parseAmount($assoc[$montantCol] ?? 0) : 0.0;
-                $totalMontant += $amount;
-
-                $rowPayload = [
-                    $fk => $batchId,
-                    'row_number' => $idx + 1,
-                    'montant' => $amount,
-                    'data' => json_encode($assoc, JSON_UNESCAPED_UNICODE),
+            $result = DB::transaction(function () use (
+                $mois,
+                $file,
+                $storedPath,
+                $headers,
+                $records,
+                $montantCol,
+                $withRowsCount,
+                $withRowCount
+            ) {
+                $now = now();
+                $batchPayload = [
+                    'mois' => $mois,
+                    'original_filename' => $file->getClientOriginalName(),
+                    'montant_column' => $montantCol,
+                    'total_montant' => 0,
+                    'headers' => json_encode($headers, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
-                if ($withSearch) {
-                    $rowPayload['search_text'] = $this->buildSearchText($assoc);
-                }
-                $chunk[] = $rowPayload;
 
-                if (count($chunk) >= 300) {
+                if (Schema::hasColumn('ptt_batches', 'stored_path')) {
+                    $batchPayload['stored_path'] = $storedPath;
+                } elseif (Schema::hasColumn('ptt_batches', 'file_path')) {
+                    $batchPayload['file_path'] = $storedPath;
+                } elseif (Schema::hasColumn('ptt_batches', 'path')) {
+                    $batchPayload['path'] = $storedPath;
+                }
+                if (Schema::hasColumn('ptt_batches', 'disk')) {
+                    $batchPayload['disk'] = 'local';
+                }
+                if ($withRowsCount) {
+                    $batchPayload['rows_count'] = 0;
+                } elseif ($withRowCount) {
+                    $batchPayload['row_count'] = 0;
+                }
+
+                $batchId = DB::table('ptt_batches')->insertGetId($batchPayload);
+                $fk = $this->batchFk();
+                $totalMontant = 0.0;
+                $rowCount = 0;
+                $chunk = [];
+                $chunkSize = 200;
+                $withSearch = $this->hasSearchText();
+
+                foreach ($records as $assoc) {
+                    if (!is_array($assoc) || empty($assoc)) {
+                        continue;
+                    }
+
+                    $rowCount++;
+                    $amount = $montantCol !== null ? $this->parseAmount($assoc[$montantCol] ?? 0) : 0.0;
+                    $totalMontant += $amount;
+
+                    $json = json_encode(
+                        $assoc,
+                        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                    );
+                    if ($json === false) {
+                        throw new RuntimeException('Une ligne du fichier contient des données impossibles à encoder.');
+                    }
+
+                    $rowPayload = [
+                        $fk => $batchId,
+                        'row_number' => $rowCount,
+                        'montant' => $amount,
+                        'data' => $json,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                    if ($withSearch) {
+                        $rowPayload['search_text'] = $this->buildSearchText($assoc);
+                    }
+
+                    $chunk[] = $rowPayload;
+                    if (count($chunk) >= $chunkSize) {
+                        DB::table('ptt_rows')->insert($chunk);
+                        $chunk = [];
+                    }
+                }
+
+                if (!empty($chunk)) {
                     DB::table('ptt_rows')->insert($chunk);
-                    $chunk = [];
                 }
-            }
 
-            if (!empty($chunk)) {
-                DB::table('ptt_rows')->insert($chunk);
-            }
+                if ($rowCount === 0) {
+                    throw new RuntimeException('Le fichier ne contient aucune ligne de données après son en-tête.');
+                }
 
-            DB::table('ptt_batches')
-                ->where('id', $batchId)
-                ->update([
+                $batchUpdate = [
                     'total_montant' => round($totalMontant, 2),
                     'updated_at' => now(),
-                ]);
+                ];
+                if ($withRowsCount) {
+                    $batchUpdate['rows_count'] = $rowCount;
+                } elseif ($withRowCount) {
+                    $batchUpdate['row_count'] = $rowCount;
+                }
 
-            return $batchId;
-        });
+                DB::table('ptt_batches')->where('id', $batchId)->update($batchUpdate);
 
-        $this->warmBatchValues((int) $batchId);
+                return ['id' => $batchId, 'count' => $rowCount];
+            }, 1);
 
-        return redirect()
-            ->route('ptt.index', ['mois' => $mois, 'batch' => $batchId])
-            ->with('success', 'Fichier "' . $file->getClientOriginalName() . '" importé (' . number_format(count($records), 0, ',', ' ') . ' lignes).');
+            // Le préchauffage des filtres peut parcourir toutes les valeurs distinctes.
+            // On le réserve aux petits lots ; les grands lots seront mis en cache à la demande.
+            if ($result['count'] <= 20000) {
+                $this->warmBatchValues((int) $result['id']);
+            }
+
+            return redirect()
+                ->route('ptt.index', ['mois' => $mois, 'batch' => $result['id']])
+                ->with('success', 'Fichier "' . $file->getClientOriginalName() . '" importé (' . number_format($result['count'], 0, ',', ' ') . ' lignes).');
+        } catch (Throwable $e) {
+            if ($storedPath && Storage::disk('local')->exists($storedPath)) {
+                Storage::disk('local')->delete($storedPath);
+            }
+
+            report($e);
+
+            return back()->withErrors([
+                'file' => 'Import PTT impossible. Vérifiez le format du fichier et les limites serveur (upload_max_filesize, post_max_size, temps PHP et limites du serveur web). Consultez storage/logs/laravel.log pour le détail technique.',
+            ]);
+        }
     }
 
     /**
@@ -2317,42 +2373,307 @@ class PttController extends Controller
         return is_numeric($str) ? round((float) $str, 2) : 0.0;
     }
 
-    private function parseUploadedFile(UploadedFile $file): array
+    /**
+     * Ouvre un flux de lignes sans charger tout le fichier en mémoire.
+     * Retourne [en-têtes normalisés, générateur de lignes associatives].
+     */
+    private function openImportStream(string $path, string $ext): array
     {
-        $ext = strtolower($file->getClientOriginalExtension());
-        $path = $file->getRealPath();
-
-        if (in_array($ext, ['xlsx', 'xls'], true)) {
-            $grid = $this->readSpreadsheetGrid($path, $ext);
-        } else {
-            $grid = $this->readCsvGrid($path);
+        if (!is_file($path) || !is_readable($path)) {
+            throw new RuntimeException('Le fichier temporaire est introuvable ou illisible.');
         }
 
-        if (empty($grid)) {
-            return [[], []];
+        if (in_array($ext, ['csv', 'txt'], true)) {
+            return $this->openCsvStream($path);
         }
 
-        $headerRowIndex = null;
-        foreach ($grid as $i => $row) {
-            $nonEmpty = array_filter($row, fn ($v) => trim((string) $v) !== '');
-            if (count($nonEmpty) >= 2) {
-                $headerRowIndex = $i;
+        if ($ext === 'xlsx') {
+            return $this->openXlsxStream($path);
+        }
+
+        if ($ext === 'xls') {
+            return $this->openLegacyXlsStream($path);
+        }
+
+        throw new RuntimeException('Format non pris en charge. Utilisez CSV, TXT, XLSX ou XLS.');
+    }
+
+    /** Lecture CSV/TXT avec fgetcsv : une seule ligne est gardée en mémoire. */
+    private function openCsvStream(string $path): array
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('Impossible d’ouvrir le fichier CSV/TXT.');
+        }
+
+        $sampleLines = [];
+        for ($i = 0; $i < 8 && !feof($handle); $i++) {
+            $line = fgets($handle);
+            if ($line === false) {
+                break;
+            }
+            $sampleLines[] = $line;
+        }
+        rewind($handle);
+
+        $sample = implode('', $sampleLines);
+        $delimiters = [';', ',', "\t", '|'];
+        $delimiter = ';';
+        $bestCount = -1;
+        foreach ($delimiters as $candidate) {
+            $count = substr_count($sample, $candidate);
+            if ($count > $bestCount) {
+                $bestCount = $count;
+                $delimiter = $candidate;
+            }
+        }
+
+        $rawHeaders = null;
+        while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+            $row = $this->normalizeCsvValues($row);
+            if ($this->countNonEmptyCells($row) >= 2) {
+                $rawHeaders = $row;
                 break;
             }
         }
 
-        if ($headerRowIndex === null) {
-            return [[], []];
+        if ($rawHeaders === null) {
+            fclose($handle);
+            return [[], (static function () { if (false) yield []; })()];
         }
 
-        $rawHeaders = $grid[$headerRowIndex];
+        $headers = $this->normalizeImportHeaders($rawHeaders);
+        $rows = (function () use ($handle, $delimiter, $headers) {
+            try {
+                while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+                    $row = $this->normalizeCsvValues($row);
+                    $assoc = [];
+                    $hasValue = false;
+                    foreach ($headers as $i => $name) {
+                        $value = isset($row[$i]) ? $this->stringifyImportValue($row[$i]) : '';
+                        if ($value !== '') {
+                            $hasValue = true;
+                        }
+                        $assoc[$name] = $value;
+                    }
+                    if ($hasValue) {
+                        yield $assoc;
+                    }
+                }
+            } finally {
+                if (is_resource($handle)) {
+                    fclose($handle);
+                }
+            }
+        })();
+
+        return [$headers, $rows];
+    }
+
+    /** Lecture XLSX via OpenSpout (streaming) avec repli sur le lecteur XML local. */
+    private function openXlsxStream(string $path): array
+    {
+        if (class_exists(\OpenSpout\Reader\XLSX\Reader::class)) {
+            $reader = new \OpenSpout\Reader\XLSX\Reader();
+            $reader->open($path);
+            $sheetIterator = $reader->getSheetIterator();
+            $sheetIterator->rewind();
+            if (!$sheetIterator->valid()) {
+                $reader->close();
+                return [[], (static function () { if (false) yield []; })()];
+            }
+            $sheet = $sheetIterator->current();
+            $rowIterator = $sheet->getRowIterator();
+            $rowIterator->rewind();
+            $rawHeaders = null;
+            while ($rowIterator->valid()) {
+                $candidate = $rowIterator->current()->toArray();
+                $rowIterator->next();
+                if ($this->countNonEmptyCells($candidate) >= 2) {
+                    $rawHeaders = $candidate;
+                    break;
+                }
+            }
+
+            if ($rawHeaders === null) {
+                $reader->close();
+                return [[], (static function () { if (false) yield []; })()];
+            }
+
+            $headers = $this->normalizeImportHeaders($rawHeaders);
+            $rows = (function () use ($reader, $rowIterator, $headers) {
+                try {
+                    while ($rowIterator->valid()) {
+                        $row = $rowIterator->current()->toArray();
+                        $rowIterator->next();
+                        $assoc = [];
+                        $hasValue = false;
+                        foreach ($headers as $i => $name) {
+                            $value = isset($row[$i]) ? $this->stringifyImportValue($row[$i]) : '';
+                            if ($value !== '') {
+                                $hasValue = true;
+                            }
+                            $assoc[$name] = $value;
+                        }
+                        if ($hasValue) {
+                            yield $assoc;
+                        }
+                    }
+                } finally {
+                    $reader->close();
+                }
+            })();
+
+            return [$headers, $rows];
+        }
+
+        if (class_exists(\App\Support\XlsxStreamReader::class)) {
+            [$rawHeaders, $rawRows] = \App\Support\XlsxStreamReader::open($path);
+            $headers = $this->normalizeImportHeaders($rawHeaders);
+            $rows = (function () use ($rawRows, $headers) {
+                foreach ($rawRows as $row) {
+                    $assoc = [];
+                    $hasValue = false;
+                    foreach ($headers as $i => $name) {
+                        $value = isset($row[$i]) ? $this->stringifyImportValue($row[$i]) : '';
+                        if ($value !== '') {
+                            $hasValue = true;
+                        }
+                        $assoc[$name] = $value;
+                    }
+                    if ($hasValue) {
+                        yield $assoc;
+                    }
+                }
+            })();
+            return [$headers, $rows];
+        }
+
+        throw new RuntimeException('OpenSpout ou App\\Support\\XlsxStreamReader est requis pour importer les fichiers XLSX volumineux.');
+    }
+
+    /** Lecture XLS historique par blocs via le ReadFilter de PhpSpreadsheet. */
+    private function openLegacyXlsStream(string $path): array
+    {
+        if (!class_exists(\PhpOffice\PhpSpreadsheet\IOFactory::class)) {
+            throw new RuntimeException('PhpSpreadsheet est requis pour lire les fichiers XLS.');
+        }
+
+        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
+        // Garder les formats de date comme dans l'ancien import ; le ReadFilter borne la mémoire.
+        $reader->setReadDataOnly(false);
+        $chunkSize = 1000;
+        $filter = new class implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter {
+            public int $startRow = 1;
+            public int $endRow = 1;
+            public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+            {
+                return $row >= $this->startRow && $row <= $this->endRow;
+            }
+        };
+        $reader->setReadFilter($filter);
+
+        $sheetInfo = $reader->listWorksheetInfo($path);
+        if (empty($sheetInfo)) {
+            throw new RuntimeException('Le classeur XLS ne contient aucune feuille lisible.');
+        }
+
+        // On lit d’abord le premier bloc pour identifier la feuille active, comme l’ancien import.
+        $filter->startRow = 1;
+        $filter->endRow = $chunkSize;
+        $book = $reader->load($path);
+        $sheet = $book->getActiveSheet();
+        $sheetTitle = $sheet->getTitle();
+        $info = null;
+        foreach ($sheetInfo as $candidate) {
+            if (($candidate['worksheetName'] ?? null) === $sheetTitle) {
+                $info = $candidate;
+                break;
+            }
+        }
+        if ($info === null) {
+            $info = $sheetInfo[0];
+        }
+
+        $totalRows = max(1, (int) ($info['totalRows'] ?? $chunkSize));
+        $totalCols = max(1, (int) ($info['totalColumns'] ?? 1));
+        $highestColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($totalCols);
+        $headers = [];
+        $headerRow = null;
+
+        // Recherche de l'en-tête par blocs ; il peut être précédé de lignes de titre.
+        for ($scanStart = 1; $scanStart <= $totalRows; $scanStart += $chunkSize) {
+            $scanEnd = min($totalRows, $scanStart + $chunkSize - 1);
+            if ($scanStart > 1) {
+                $book->disconnectWorksheets();
+                unset($book, $sheet);
+                $filter->startRow = $scanStart;
+                $filter->endRow = $scanEnd;
+                $book = $reader->load($path);
+                $sheet = $book->getActiveSheet();
+            }
+            $filter->startRow = $scanStart;
+            $filter->endRow = $scanEnd;
+            $grid = $sheet->rangeToArray('A' . $scanStart . ':' . $highestColumn . $scanEnd, null, true, true, false);
+            foreach ($grid as $i => $row) {
+                if ($this->countNonEmptyCells($row) >= 2) {
+                    $headers = $this->normalizeImportHeaders($row);
+                    $headerRow = $scanStart + $i;
+                    break 2;
+                }
+            }
+            unset($grid);
+        }
+        $book->disconnectWorksheets();
+        unset($book, $sheet, $grid);
+        gc_collect_cycles();
+
+        if ($headerRow === null) {
+            return [[], (static function () { if (false) yield []; })()];
+        }
+
+        $reader->setLoadSheetsOnly($sheetTitle);
+        $rows = (function () use ($reader, $filter, $path, $chunkSize, $totalRows, $totalCols, $highestColumn, $headerRow, $headers) {
+            for ($startRow = $headerRow + 1; $startRow <= $totalRows; $startRow += $chunkSize) {
+                $endRow = min($totalRows, $startRow + $chunkSize - 1);
+                $filter->startRow = $startRow;
+                $filter->endRow = $endRow;
+                $book = $reader->load($path);
+                $sheet = $book->getActiveSheet();
+                $grid = $sheet->rangeToArray('A' . $startRow . ':' . $highestColumn . $endRow, null, true, true, false);
+
+                foreach ($grid as $row) {
+                    $assoc = [];
+                    $hasValue = false;
+                    foreach ($headers as $i => $name) {
+                        $value = isset($row[$i]) ? $this->stringifyImportValue($row[$i]) : '';
+                        if ($value !== '') {
+                            $hasValue = true;
+                        }
+                        $assoc[$name] = $value;
+                    }
+                    if ($hasValue) {
+                        yield $assoc;
+                    }
+                }
+
+                $book->disconnectWorksheets();
+                unset($book, $sheet, $grid);
+                gc_collect_cycles();
+            }
+        })();
+
+        return [$headers, $rows];
+    }
+
+    private function normalizeImportHeaders(array $rawHeaders): array
+    {
         $headers = [];
         $used = [];
-
-        foreach ($rawHeaders as $colIdx => $h) {
-            $name = trim((string) $h);
+        foreach ($rawHeaders as $index => $value) {
+            $name = trim((string) $value);
             if ($name === '') {
-                $name = 'COL_' . ($colIdx + 1);
+                $name = 'COL_' . ($index + 1);
             }
             $base = $name;
             $suffix = 2;
@@ -2361,149 +2682,52 @@ class PttController extends Controller
                 $suffix++;
             }
             $used[$name] = true;
-            $headers[$colIdx] = $name;
+            $headers[] = $name;
         }
-
-        $orderedHeaders = array_values($headers);
-        $records = [];
-
-        for ($i = $headerRowIndex + 1, $len = count($grid); $i < $len; $i++) {
-            $row = $grid[$i];
-            $assoc = [];
-            $hasValue = false;
-
-            foreach ($headers as $colIdx => $hName) {
-                $val = isset($row[$colIdx]) ? trim((string) $row[$colIdx]) : '';
-                if ($val !== '') {
-                    $hasValue = true;
-                }
-                $assoc[$hName] = $val;
-            }
-
-            if ($hasValue) {
-                $records[] = $assoc;
-            }
-        }
-
-        return [$orderedHeaders, $records];
+        return $headers;
     }
 
-    private function readCsvGrid(string $path): array
+    private function normalizeCsvValues(array $row): array
     {
-        $content = file_get_contents($path);
-        if ($content === false || $content === '') {
-            return [];
-        }
-
-        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
-        if (!mb_check_encoding($content, 'UTF-8')) {
-            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252,ISO-8859-1');
-        }
-
-        $lines = preg_split('/\r\n|\r|\n/', $content);
-        $sample = implode("\n", array_slice($lines, 0, 5));
-
-        $delimiters = [';', ',', "\t", '|'];
-        $bestDelim = ';';
-        $bestCount = -1;
-        foreach ($delimiters as $d) {
-            $c = substr_count($sample, $d);
-            if ($c > $bestCount) {
-                $bestCount = $c;
-                $bestDelim = $d;
+        foreach ($row as $i => $value) {
+            $value = (string) ($value ?? '');
+            if ($i === 0) {
+                $value = preg_replace('/^\xEF\xBB\xBF/', '', $value) ?? $value;
             }
-        }
-
-        $grid = [];
-        foreach ($lines as $line) {
-            if (trim($line) === '') {
-                continue;
+            if ($value !== '' && !mb_check_encoding($value, 'UTF-8')) {
+                $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252,ISO-8859-1');
             }
-            $grid[] = str_getcsv($line, $bestDelim);
+            $row[$i] = $value;
         }
-
-        return $grid;
+        return $row;
     }
 
-    private function readSpreadsheetGrid(string $path, string $ext): array
+    private function stringifyImportValue($value): string
     {
-        if (class_exists(\PhpOffice\PhpSpreadsheet\IOFactory::class)) {
-            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
-            return $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        if ($value === null) {
+            return '';
         }
-
-        if ($ext !== 'xlsx' || !class_exists(ZipArchive::class)) {
-            return [];
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('d/m/Y H:i:s');
         }
-
-        $zip = new ZipArchive();
-        if ($zip->open($path) !== true) {
-            return [];
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
         }
+        if (is_scalar($value) || $value instanceof \Stringable) {
+            return trim((string) $value);
+        }
+        return '';
+    }
 
-        $sharedStrings = [];
-        $ssXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($ssXml !== false) {
-            $xml = @new SimpleXMLElement($ssXml);
-            if ($xml && isset($xml->si)) {
-                foreach ($xml->si as $si) {
-                    if (isset($si->t)) {
-                        $sharedStrings[] = (string) $si->t;
-                    } else {
-                        $txt = '';
-                        foreach ($si->r as $r) {
-                            $txt .= (string) ($r->t ?? '');
-                        }
-                        $sharedStrings[] = $txt;
-                    }
-                }
+    private function countNonEmptyCells(array $row): int
+    {
+        $count = 0;
+        foreach ($row as $value) {
+            if (trim((string) $value) !== '') {
+                $count++;
             }
         }
-
-        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
-        $zip->close();
-
-        if ($sheetXml === false) {
-            return [];
-        }
-
-        $sheet = @new SimpleXMLElement($sheetXml);
-        if (!$sheet || !isset($sheet->sheetData->row)) {
-            return [];
-        }
-
-        $grid = [];
-        foreach ($sheet->sheetData->row as $row) {
-            $rowArr = [];
-            foreach ($row->c as $c) {
-                $ref = (string) ($c['r'] ?? '');
-                $letters = preg_replace('/[^A-Z]/', '', strtoupper($ref));
-                $colIdx = $this->excelColToIndex($letters);
-                $type = (string) ($c['t'] ?? '');
-
-                if ($type === 's') {
-                    $idx = (int) ($c->v ?? 0);
-                    $val = $sharedStrings[$idx] ?? '';
-                } elseif ($type === 'inlineStr') {
-                    $val = (string) ($c->is->t ?? '');
-                } else {
-                    $val = (string) ($c->v ?? '');
-                }
-
-                $rowArr[$colIdx] = $val;
-            }
-            if (!empty($rowArr)) {
-                ksort($rowArr);
-                $maxIdx = (int) array_key_last($rowArr);
-                $filled = [];
-                for ($k = 0; $k <= $maxIdx; $k++) {
-                    $filled[] = $rowArr[$k] ?? '';
-                }
-                $grid[] = $filled;
-            }
-        }
-
-        return $grid;
+        return $count;
     }
 
     private function excelColToIndex(string $letters): int
