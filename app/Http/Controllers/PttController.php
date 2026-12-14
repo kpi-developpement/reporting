@@ -631,56 +631,125 @@ class PttController extends Controller
 
     /**
      * Valeurs distinctes d'une colonne pour le filtre d'en-tête.
+     *
+     * Version compatible avec les serveurs où JSON_EXTRACT / JSON_UNQUOTE
+     * provoquent une erreur SQL. Les valeurs sont lues depuis le JSON en PHP,
+     * par blocs, sans charger tout le lot en mémoire.
      */
     public function values(Request $request, int $batch): JsonResponse
     {
-        $batchRow = DB::table('ptt_batches')->where('id', $batch)->first();
-        if (!$batchRow) {
-            return response()->json(['values' => []], 404);
-        }
-
-        $headers = $this->decodeHeaders($batchRow->headers ?? '[]');
-        if (empty($headers)) {
-            $firstRow = DB::table('ptt_rows')
-                ->where($this->batchFk(), $batchRow->id)
-                ->orderBy('row_number')
+        try {
+            $batchRow = DB::table('ptt_batches')
+                ->where('id', $batch)
                 ->first();
-            $decoded = $firstRow ? json_decode((string) $firstRow->data, true) : null;
-            if (is_array($decoded)) {
-                $headers = array_keys($decoded);
-            }
-        }
 
-        $reqCol = (string) $request->query('col', '');
-        $col = '';
-        if (in_array($reqCol, $headers, true)) {
-            $col = $reqCol;
-        } else {
-            $needle = mb_strtolower(trim($reqCol));
-            foreach ($headers as $h) {
-                if (mb_strtolower(trim((string) $h)) === $needle) {
-                    $col = (string) $h;
+            if (!$batchRow) {
+                return response()->json(['values' => []], 404);
+            }
+
+            $headers = $this->decodeHeaders($batchRow->headers ?? '[]');
+
+            // Si les en-têtes ne sont pas enregistrés dans le lot,
+            // les retrouver à partir de la première ligne disponible.
+            if (empty($headers)) {
+                $firstRow = DB::table('ptt_rows')
+                    ->where($this->batchFk(), $batchRow->id)
+                    ->orderBy('row_number')
+                    ->first(['data']);
+
+                $decoded = $firstRow
+                    ? json_decode((string) $firstRow->data, true)
+                    : null;
+
+                if (is_array($decoded)) {
+                    $headers = array_keys($decoded);
+                }
+            }
+
+            $reqCol = trim((string) $request->query('col', ''));
+            $col = '';
+
+            // Comparaison insensible à la casse pour accepter les variantes d'en-tête.
+            foreach ($headers as $header) {
+                $header = (string) $header;
+                if (strcasecmp(trim($header), $reqCol) === 0) {
+                    $col = $header;
                     break;
                 }
             }
+
+            if ($col === '') {
+                return response()->json([
+                    'values' => [],
+                    'error' => 'Colonne introuvable',
+                ]);
+            }
+
+            @set_time_limit(120);
+            DB::connection()->disableQueryLog();
+
+            // Même structure de réponse qu'avant : v, n et tot.
+            $aggregates = [];
+
+            DB::table('ptt_rows')
+                ->where($this->batchFk(), $batchRow->id)
+                ->select(['id', 'data', 'montant'])
+                ->orderBy('id')
+                ->chunkById(1000, function ($rows) use (&$aggregates, $col) {
+                    foreach ($rows as $row) {
+                        $data = json_decode((string) $row->data, true);
+
+                        if (!is_array($data)) {
+                            continue;
+                        }
+
+                        $value = $data[$col] ?? '';
+
+                        if (is_array($value) || is_object($value)) {
+                            $value = json_encode(
+                                $value,
+                                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+                            );
+                        }
+
+                        $value = trim((string) ($value ?? ''));
+
+                        if (!isset($aggregates[$value])) {
+                            $aggregates[$value] = [
+                                'v' => $value,
+                                'n' => 0,
+                                'tot' => 0.0,
+                            ];
+                        }
+
+                        $aggregates[$value]['n']++;
+                        $aggregates[$value]['tot'] += (float) ($row->montant ?? 0);
+                    }
+                }, 'id', 'id');
+
+            // Garder le même tri et la même limite que l'ancienne requête SQL.
+            $items = array_values($aggregates);
+            usort($items, static function ($a, $b) {
+                return $b['n'] <=> $a['n'];
+            });
+
+            $items = array_slice($items, 0, 500);
+
+            foreach ($items as &$item) {
+                $item['tot'] = round((float) $item['tot'], 2);
+            }
+            unset($item);
+
+            return response()->json(['values' => $items]);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'values' => [],
+                'error' => 'Erreur pendant le chargement des valeurs du filtre.',
+            ], 500);
         }
-
-        if ($col === '') {
-            return response()->json(['values' => [], 'error' => 'colonne introuvable']);
-        }
-
-        @set_time_limit(120);
-        $path = $this->colPath($col);
-
-        $items = DB::table('ptt_rows')
-            ->where($this->batchFk(), $batchRow->id)
-            ->selectRaw("COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, ?)), '') as v, COUNT(*) as n, COALESCE(SUM(montant), 0) as tot", [$path])
-            ->groupBy('v')
-            ->orderByDesc('n')
-            ->limit(500)
-            ->get();
-
-        return response()->json(['values' => $items]);
     }
 
     /**
