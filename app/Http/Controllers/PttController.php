@@ -311,7 +311,6 @@ class PttController extends Controller
         $exact = $request->boolean('exact');
         $flt = is_array($request->query('flt')) ? $request->query('flt') : [];
         $sel = is_array($request->query('sel')) ? $request->query('sel') : [];
-        // L'ordre d'affichage suit toujours l'ordre original du fichier Excel.
         $sort = '';
         $dir = 'asc';
 
@@ -338,8 +337,6 @@ class PttController extends Controller
                 }
             }
 
-            // Ne pas afficher une colonne TOTAL ajoutée par d'anciens imports/configurations
-            // lorsqu'elle ne fait pas partie du tableau Excel demandé.
             $headers = array_values(array_filter($headers, static function ($header) {
                 $normalized = mb_strtoupper(trim((string) $header));
                 return !in_array($normalized, ['TOTAL', 'TOTAL GENERAL', 'TOTAL GÉNÉRAL'], true);
@@ -398,7 +395,6 @@ class PttController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // 500 MB côté Laravel. PHP / Nginx / Apache doivent aussi autoriser cette taille.
         $request->validate([
             'mois' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'file' => ['required', 'file', 'max:512000'],
@@ -535,8 +531,6 @@ class PttController extends Controller
                 return ['id' => $batchId, 'count' => $rowCount];
             }, 1);
 
-            // Le préchauffage des filtres peut parcourir toutes les valeurs distinctes.
-            // On le réserve aux petits lots ; les grands lots seront mis en cache à la demande.
             if ($result['count'] <= 20000) {
                 $this->warmBatchValues((int) $result['id']);
             }
@@ -627,15 +621,12 @@ class PttController extends Controller
 
     /**
      * Valeurs distinctes d'une colonne pour le filtre d'en-tête.
-     *
-     * Version compatible avec les serveurs où JSON_EXTRACT / JSON_UNQUOTE
-     * provoquent une erreur SQL. Les valeurs sont lues depuis le JSON en PHP,
-     * par blocs, sans charger tout le lot en mémoire.
      */
     public function values(Request $request, int $batch): JsonResponse
     {
         try {
-            @set_time_limit(120);
+            @set_time_limit(180);
+            @ini_set('memory_limit', '512M');
             DB::connection()->disableQueryLog();
 
             $batchRow = DB::table('ptt_batches')
@@ -653,7 +644,6 @@ class PttController extends Controller
                 return response()->json(['values' => []]);
             }
 
-            // Retrouver le nom exact de la colonne importée (sans tenir compte de la casse).
             $col = null;
             foreach ($headers as $header) {
                 if (strcasecmp(trim((string) $header), $requestedCol) === 0) {
@@ -669,11 +659,6 @@ class PttController extends Controller
                 ]);
             }
 
-            /*
-             * Utiliser le même moteur de lecture que les filtres de la page Synthèse.
-             * Cette méthode résout les alias de colonnes, limite la lecture au lot demandé
-             * et utilise le cache pour éviter de recalculer les valeurs à chaque ouverture.
-             */
             $groups = $this->batchValueRows(
                 (int) $batchRow->id,
                 $col,
@@ -691,7 +676,6 @@ class PttController extends Controller
                 ];
             }
 
-            // Même ordre que l'ancien filtre : les valeurs les plus fréquentes d'abord.
             usort($items, static function ($a, $b) {
                 return $b['n'] <=> $a['n'];
             });
@@ -914,187 +898,219 @@ class PttController extends Controller
     }
 
     /**
-     * Valeurs distinctes d'une colonne unifiée sur les mois choisis (avec détection par nom + contenu et cache par lot).
+     * Valeurs distinctes d'une colonne unifiée sur les mois choisis (100% compatible sans JSON_EXTRACT SQL).
      */
     public function syntheseValues(Request $request): JsonResponse
     {
-        @set_time_limit(120);
-        DB::connection()->disableQueryLog();
+        try {
+            @set_time_limit(180);
+            @ini_set('memory_limit', '512M');
+            DB::connection()->disableQueryLog();
 
-        $year = (int) $request->query('year', date('Y'));
-        $col = trim((string) $request->query('col', ''));
+            $year = (int) $request->query('year', date('Y'));
+            $col = trim((string) $request->query('col', ''));
 
-        $rawMonths = $request->query('months', []);
-        $allowedYm = [];
-        if (is_array($rawMonths) && $request->has('months')) {
-            foreach ($rawMonths as $m) {
-                $mm = str_pad(trim((string) $m), 2, '0', STR_PAD_LEFT);
-                if (isset(self::MONTHS_FR[$mm])) {
-                    $allowedYm[] = $year . '-' . $mm;
+            $rawMonths = $request->query('months', []);
+            $allowedYm = [];
+            if (is_array($rawMonths) && $request->has('months')) {
+                foreach ($rawMonths as $m) {
+                    $mm = str_pad(trim((string) $m), 2, '0', STR_PAD_LEFT);
+                    if (isset(self::MONTHS_FR[$mm])) {
+                        $allowedYm[] = $year . '-' . $mm;
+                    }
                 }
+            } else {
+                $allowedYm = array_map(fn ($mm) => $year . '-' . $mm, array_keys(self::MONTHS_FR));
             }
-        } else {
-            $allowedYm = array_map(fn ($mm) => $year . '-' . $mm, array_keys(self::MONTHS_FR));
-        }
 
-        if ($col === '' || empty($allowedYm)) {
-            return response()->json(['values' => []]);
-        }
-
-        $batches = DB::table('ptt_batches')
-            ->whereIn('mois', $allowedYm)
-            ->get(['id', 'mois', 'headers', 'updated_at']);
-
-        if ($batches->isEmpty()) {
-            return response()->json(['values' => []]);
-        }
-
-        // Autre filtre actif éventuel (pour afficher les montants croisés entre 2 filtres)
-        $fcol = trim((string) $request->query('fcol', ''));
-        $rawFvals = $request->query('fvals', []);
-        $fvals = [];
-        if ($fcol !== '' && $fcol !== $col && is_array($rawFvals)) {
-            foreach ($rawFvals as $fv) {
-                $fv = (string) $fv;
-                $fvals[] = $fv === '__EMPTY__' ? '' : $fv;
+            if ($col === '' || empty($allowedYm)) {
+                return response()->json(['values' => []]);
             }
-            $fvals = array_values(array_unique($fvals));
-            sort($fvals);
-        }
 
-        if ($request->boolean('by_month')) {
-            $grouped = [];
+            $batches = DB::table('ptt_batches')
+                ->whereIn('mois', $allowedYm)
+                ->get(['id', 'mois', 'headers', 'updated_at']);
+
+            if ($batches->isEmpty()) {
+                return response()->json(['values' => []]);
+            }
+
+            $fcol = trim((string) $request->query('fcol', ''));
+            $rawFvals = $request->query('fvals', []);
+            $fvals = [];
+            if ($fcol !== '' && $fcol !== $col && is_array($rawFvals)) {
+                foreach ($rawFvals as $fv) {
+                    $fv = (string) $fv;
+                    $fvals[] = $fv === '__EMPTY__' ? '' : $fv;
+                }
+                $fvals = array_values(array_unique($fvals));
+                sort($fvals);
+            }
+
+            if ($request->boolean('by_month')) {
+                $grouped = [];
+                foreach ($batches as $b) {
+                    $mm = substr((string) $b->mois, 5, 2);
+                    $rows = !empty($fvals)
+                        ? $this->batchCrossValueRows((int) $b->id, $col, $fcol, $fvals, (string) $b->updated_at, $b->headers)
+                        : $this->batchValueRows((int) $b->id, $col, (string) $b->updated_at, $b->headers);
+
+                    foreach ($rows as $g) {
+                        $grouped[] = [$mm, $g[0], $g[1], $g[2]];
+                    }
+                }
+
+                $isTypo = $this->isTypoCol($col);
+                $agg = [];
+                foreach ($grouped as [$mm, $rawV, $n, $tot]) {
+                    if ($isTypo) {
+                        [$key, $label] = $this->typoCanon((string) $rawV);
+                    } else {
+                        $key = (string) $rawV;
+                        $label = $key;
+                    }
+                    $key = 'k' . $key;
+                    if (!isset($agg[$key])) {
+                        $agg[$key] = ['v' => $label, 'n' => 0, 'tot' => 0.0, 'best' => -1, 'm' => []];
+                    }
+                    $agg[$key]['n'] += (int) $n;
+                    $agg[$key]['tot'] += (float) $tot;
+                    if ($isTypo && (int) $n > $agg[$key]['best']) {
+                        $agg[$key]['best'] = (int) $n;
+                        $agg[$key]['v'] = $label;
+                    }
+                    if (!isset($agg[$key]['m'][$mm])) {
+                        $agg[$key]['m'][$mm] = ['n' => 0, 'tot' => 0.0];
+                    }
+                    $agg[$key]['m'][$mm]['n'] += (int) $n;
+                    $agg[$key]['m'][$mm]['tot'] += (float) $tot;
+                }
+
+                usort($agg, fn ($x, $y) => $y['tot'] <=> $x['tot']);
+
+                $values = array_map(function ($x) {
+                    $m = [];
+                    foreach ($x['m'] as $mm => $d) {
+                        $m[(string) $mm] = ['n' => $d['n'], 'tot' => round($d['tot'], 2)];
+                    }
+
+                    return ['v' => $x['v'], 'n' => $x['n'], 'tot' => round($x['tot'], 2), 'm' => (object) $m];
+                }, array_slice($agg, 0, 500));
+
+                return response()->json(['values' => $values]);
+            }
+
+            $agg = [];
+            $isTypo = $this->isTypoCol($col);
             foreach ($batches as $b) {
-                $mm = substr((string) $b->mois, 5, 2);
                 $rows = !empty($fvals)
                     ? $this->batchCrossValueRows((int) $b->id, $col, $fcol, $fvals, (string) $b->updated_at, $b->headers)
                     : $this->batchValueRows((int) $b->id, $col, (string) $b->updated_at, $b->headers);
 
-                foreach ($rows as $g) {
-                    $grouped[] = [$mm, $g[0], $g[1], $g[2]];
+                foreach ($rows as [$rawV, $n, $tot]) {
+                    if ($isTypo) {
+                        [$key, $label] = $this->typoCanon((string) $rawV);
+                    } else {
+                        $key = (string) $rawV;
+                        $label = $key;
+                    }
+                    $key = 'k' . $key;
+                    if (!isset($agg[$key])) {
+                        $agg[$key] = ['v' => $label, 'n' => 0, 'tot' => 0.0];
+                    }
+                    $agg[$key]['n'] += (int) $n;
+                    $agg[$key]['tot'] += (float) $tot;
                 }
             }
-
-            $isTypo = $this->isTypoCol($col);
-            $agg = [];
-            foreach ($grouped as [$mm, $rawV, $n, $tot]) {
-                if ($isTypo) {
-                    [$key, $label] = $this->typoCanon((string) $rawV);
-                } else {
-                    $key = (string) $rawV;
-                    $label = $key;
-                }
-                $key = 'k' . $key;
-                if (!isset($agg[$key])) {
-                    $agg[$key] = ['v' => $label, 'n' => 0, 'tot' => 0.0, 'best' => -1, 'm' => []];
-                }
-                $agg[$key]['n'] += (int) $n;
-                $agg[$key]['tot'] += (float) $tot;
-                if ($isTypo && (int) $n > $agg[$key]['best']) {
-                    $agg[$key]['best'] = (int) $n;
-                    $agg[$key]['v'] = $label;
-                }
-                if (!isset($agg[$key]['m'][$mm])) {
-                    $agg[$key]['m'][$mm] = ['n' => 0, 'tot' => 0.0];
-                }
-                $agg[$key]['m'][$mm]['n'] += (int) $n;
-                $agg[$key]['m'][$mm]['tot'] += (float) $tot;
-            }
-
-            usort($agg, fn ($x, $y) => $y['tot'] <=> $x['tot']);
-
-            $values = array_map(function ($x) {
-                $m = [];
-                foreach ($x['m'] as $mm => $d) {
-                    $m[(string) $mm] = ['n' => $d['n'], 'tot' => round($d['tot'], 2)];
-                }
-
-                return ['v' => $x['v'], 'n' => $x['n'], 'tot' => round($x['tot'], 2), 'm' => (object) $m];
-            }, array_slice($agg, 0, 500));
+            usort($agg, fn ($a, $b) => $b['tot'] <=> $a['tot']);
+            $values = array_map(
+                fn ($x) => ['v' => $x['v'], 'n' => $x['n'], 'tot' => round($x['tot'], 2)],
+                array_slice(array_values($agg), 0, 500)
+            );
 
             return response()->json(['values' => $values]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'values' => [],
+                'error' => 'Erreur pendant le chargement des valeurs du filtre.',
+            ], 500);
         }
-
-        $agg = [];
-        $isTypo = $this->isTypoCol($col);
-        foreach ($batches as $b) {
-            $rows = !empty($fvals)
-                ? $this->batchCrossValueRows((int) $b->id, $col, $fcol, $fvals, (string) $b->updated_at, $b->headers)
-                : $this->batchValueRows((int) $b->id, $col, (string) $b->updated_at, $b->headers);
-
-            foreach ($rows as [$rawV, $n, $tot]) {
-                if ($isTypo) {
-                    [$key, $label] = $this->typoCanon((string) $rawV);
-                } else {
-                    $key = (string) $rawV;
-                    $label = $key;
-                }
-                $key = 'k' . $key;
-                if (!isset($agg[$key])) {
-                    $agg[$key] = ['v' => $label, 'n' => 0, 'tot' => 0.0];
-                }
-                $agg[$key]['n'] += (int) $n;
-                $agg[$key]['tot'] += (float) $tot;
-            }
-        }
-        usort($agg, fn ($a, $b) => $b['tot'] <=> $a['tot']);
-        $values = array_map(
-            fn ($x) => ['v' => $x['v'], 'n' => $x['n'], 'tot' => round($x['tot'], 2)],
-            array_slice(array_values($agg), 0, 500)
-        );
-
-        return response()->json(['values' => $values]);
     }
 
     /**
-     * Valeurs d'une colonne pour UN seul lot : [[valeur, nb, total], ...].
-     * Utilise la résolution intelligente (nom + contenu) sur ce lot + Cache permanent.
+     * Extrait la première valeur non vide parmi les alias d'une ligne décodée en PHP.
+     */
+    private function extractRowAliasValue(array $parsed, array $aliases): string
+    {
+        foreach ($aliases as $h) {
+            if (isset($parsed[$h])) {
+                $v = trim((string) $parsed[$h]);
+                if ($v !== '' && $v !== '#N/A' && $v !== '#REF!') {
+                    return $v;
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Valeurs d'une colonne pour UN seul lot : [[valeur, nb, total], ...] lues en PHP par blocs.
      */
     private function batchValueRows(int $bid, string $col, string $updatedAt, $rawHeaders): array
     {
         $compute = function () use ($bid, $col, $updatedAt, $rawHeaders) {
             $aliases = $this->resolveBatchColAliases($bid, $col, $updatedAt, $rawHeaders);
+            $fk = $this->batchFk();
+
             if (empty($aliases)) {
                 $row = DB::table('ptt_rows')
-                    ->where($this->batchFk(), $bid)
+                    ->where($fk, $bid)
                     ->selectRaw('COUNT(*) as n, COALESCE(SUM(montant), 0) as tot')
                     ->first();
                 $n = (int) ($row->n ?? 0);
                 return $n > 0 ? [['', $n, (float) ($row->tot ?? 0)]] : [];
             }
 
-            [$expr, $bind] = $this->unifiedValueExpr($aliases);
-            $rows = DB::table('ptt_rows')
-                ->where($this->batchFk(), $bid)
-                ->selectRaw("{$expr} as v, COUNT(*) as n, COALESCE(SUM(montant), 0) as tot", $bind)
-                ->groupBy('v')
-                ->limit(20000)
-                ->get();
+            $stats = [];
+            DB::table('ptt_rows')
+                ->where($fk, $bid)
+                ->select(['id', 'montant', 'data'])
+                ->orderBy('id')
+                ->chunkById(5000, function ($rows) use (&$stats, $aliases) {
+                    foreach ($rows as $r) {
+                        $parsed = json_decode((string) $r->data, true);
+                        $val = is_array($parsed) ? $this->extractRowAliasValue($parsed, $aliases) : '';
+                        $key = 'k' . $val;
+                        if (!isset($stats[$key])) {
+                            $stats[$key] = [$val, 0, 0.0];
+                        }
+                        $stats[$key][1]++;
+                        $stats[$key][2] += (float) $r->montant;
+                    }
+                });
 
-            $out = [];
-            foreach ($rows as $r) {
-                $out[] = [(string) $r->v, (int) $r->n, (float) $r->tot];
-            }
-
-            return $out;
+            return array_values($stats);
         };
 
         try {
             return Cache::rememberForever(
-                'ptt.vals.v3.' . $bid . '.' . md5($updatedAt . '|' . $col),
+                'ptt.vals.v4.' . $bid . '.' . md5($updatedAt . '|' . $col),
                 $compute
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $compute();
         }
     }
 
     /**
-     * Valeurs d'une colonne croisées avec un autre filtre sur UN seul lot (mis en cache par lot).
+     * Valeurs d'une colonne croisées avec un autre filtre sur UN seul lot (en PHP par blocs).
      */
     private function batchCrossValueRows(int $bid, string $col, string $fcol, array $fvals, string $updatedAt, $rawHeaders): array
     {
-        $key = 'ptt.xvals.v3.' . $bid . '.' . md5($updatedAt . '|' . $col . '|' . $fcol . ':' . implode(',', $fvals));
+        $key = 'ptt.xvals.v4.' . $bid . '.' . md5($updatedAt . '|' . $col . '|' . $fcol . ':' . implode(',', $fvals));
 
         $compute = function () use ($bid, $col, $fcol, $fvals, $updatedAt, $rawHeaders) {
             $fAliases = $this->resolveBatchColAliases($bid, $fcol, $updatedAt, $rawHeaders);
@@ -1110,47 +1126,46 @@ class PttController extends Controller
             $appliedFvals = $this->isTypoCol($fcol)
                 ? $this->expandTypoValsForBatch($fvals, $bid, $fcol, $updatedAt, $rawHeaders)
                 : $fvals;
-
-            [$fExpr, $fBind] = $this->unifiedValueExpr($fAliases);
-            $marks = implode(',', array_fill(0, count($appliedFvals), '?'));
-
+            $allowedSet = array_flip($appliedFvals);
             $aliases = $this->resolveBatchColAliases($bid, $col, $updatedAt, $rawHeaders);
-            if (empty($aliases)) {
-                $row = DB::table('ptt_rows')
-                    ->where($fk, $bid)
-                    ->whereRaw("{$fExpr} IN ({$marks})", array_merge($fBind, $appliedFvals))
-                    ->selectRaw('COUNT(*) as n, COALESCE(SUM(montant), 0) as tot')
-                    ->first();
-                $n = (int) ($row->n ?? 0);
-                return $n > 0 ? [['', $n, (float) ($row->tot ?? 0)]] : [];
-            }
 
-            [$expr, $bind] = $this->unifiedValueExpr($aliases);
-            $rows = DB::table('ptt_rows')
+            $stats = [];
+            DB::table('ptt_rows')
                 ->where($fk, $bid)
-                ->whereRaw("{$fExpr} IN ({$marks})", array_merge($fBind, $appliedFvals))
-                ->selectRaw("{$expr} as v, COUNT(*) as n, COALESCE(SUM(montant), 0) as tot", $bind)
-                ->groupBy('v')
-                ->limit(20000)
-                ->get();
+                ->select(['id', 'montant', 'data'])
+                ->orderBy('id')
+                ->chunkById(5000, function ($rows) use (&$stats, $fAliases, $allowedSet, $aliases) {
+                    foreach ($rows as $r) {
+                        $parsed = json_decode((string) $r->data, true);
+                        if (!is_array($parsed)) {
+                            continue;
+                        }
+                        $fv = $this->extractRowAliasValue($parsed, $fAliases);
+                        if (!isset($allowedSet[$fv])) {
+                            continue;
+                        }
+                        $val = empty($aliases) ? '' : $this->extractRowAliasValue($parsed, $aliases);
+                        $k = 'k' . $val;
+                        if (!isset($stats[$k])) {
+                            $stats[$k] = [$val, 0, 0.0];
+                        }
+                        $stats[$k][1]++;
+                        $stats[$k][2] += (float) $r->montant;
+                    }
+                });
 
-            $out = [];
-            foreach ($rows as $r) {
-                $out[] = [(string) $r->v, (int) $r->n, (float) $r->tot];
-            }
-
-            return $out;
+            return array_values($stats);
         };
 
         try {
             return Cache::rememberForever($key, $compute);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $compute();
         }
     }
 
     /**
-     * Stats filtrées (count, total) pour UN lot avec 1 ou 2 filtres (mis en cache par lot).
+     * Stats filtrées (count, total) pour UN lot avec 1 ou 2 filtres (en PHP par blocs).
      */
     private function batchFilteredStats($batch, string $vcol, array $selVals, string $vcol2, array $selVals2): array
     {
@@ -1162,51 +1177,63 @@ class PttController extends Controller
         $s2 = $selVals2;
         sort($s2);
 
-        $cacheKey = 'ptt.fstats.v3.' . $bid . '.' . md5($updatedAt . '|' . $vcol . ':' . implode(',', $s1) . '|' . $vcol2 . ':' . implode(',', $s2));
+        $cacheKey = 'ptt.fstats.v4.' . $bid . '.' . md5($updatedAt . '|' . $vcol . ':' . implode(',', $s1) . '|' . $vcol2 . ':' . implode(',', $s2));
 
         $compute = function () use ($bid, $updatedAt, $rawHeaders, $vcol, $s1, $vcol2, $s2) {
             $fk = $this->batchFk();
-            $q = DB::table('ptt_rows')->where($fk, $bid);
+            $hasF1 = !empty($s1) && $vcol !== '';
+            $hasF2 = !empty($s2) && $vcol2 !== '' && $vcol2 !== $vcol;
 
-            if (!empty($s1) && $vcol !== '') {
-                $a1 = $this->resolveBatchColAliases($bid, $vcol, $updatedAt, $rawHeaders);
-                if (empty($a1)) {
-                    if (!in_array('', $s1, true)) {
-                        return [0, 0.0];
-                    }
-                } else {
-                    $v1 = $this->isTypoCol($vcol)
-                        ? $this->expandTypoValsForBatch($s1, $bid, $vcol, $updatedAt, $rawHeaders)
-                        : $s1;
-                    [$e1, $b1] = $this->unifiedValueExpr($a1);
-                    $m1 = implode(',', array_fill(0, count($v1), '?'));
-                    $q->whereRaw("{$e1} IN ({$m1})", array_merge($b1, $v1));
-                }
+            $a1 = $hasF1 ? $this->resolveBatchColAliases($bid, $vcol, $updatedAt, $rawHeaders) : [];
+            if ($hasF1 && empty($a1) && !in_array('', $s1, true)) {
+                return [0, 0.0];
+            }
+            $set1 = ($hasF1 && !empty($a1))
+                ? array_flip($this->isTypoCol($vcol) ? $this->expandTypoValsForBatch($s1, $bid, $vcol, $updatedAt, $rawHeaders) : $s1)
+                : null;
+
+            $a2 = $hasF2 ? $this->resolveBatchColAliases($bid, $vcol2, $updatedAt, $rawHeaders) : [];
+            if ($hasF2 && empty($a2) && !in_array('', $s2, true)) {
+                return [0, 0.0];
+            }
+            $set2 = ($hasF2 && !empty($a2))
+                ? array_flip($this->isTypoCol($vcol2) ? $this->expandTypoValsForBatch($s2, $bid, $vcol2, $updatedAt, $rawHeaders) : $s2)
+                : null;
+
+            if ($set1 === null && $set2 === null) {
+                $res = DB::table('ptt_rows')->where($fk, $bid)->selectRaw('COUNT(*) as cnt, COALESCE(SUM(montant), 0) as tot')->first();
+                return [(int) ($res->cnt ?? 0), (float) ($res->tot ?? 0)];
             }
 
-            if (!empty($s2) && $vcol2 !== '' && $vcol2 !== $vcol) {
-                $a2 = $this->resolveBatchColAliases($bid, $vcol2, $updatedAt, $rawHeaders);
-                if (empty($a2)) {
-                    if (!in_array('', $s2, true)) {
-                        return [0, 0.0];
+            $cnt = 0;
+            $tot = 0.0;
+            DB::table('ptt_rows')
+                ->where($fk, $bid)
+                ->select(['id', 'montant', 'data'])
+                ->orderBy('id')
+                ->chunkById(5000, function ($rows) use (&$cnt, &$tot, $a1, $set1, $a2, $set2) {
+                    foreach ($rows as $r) {
+                        $parsed = json_decode((string) $r->data, true);
+                        if (!is_array($parsed)) {
+                            continue;
+                        }
+                        if ($set1 !== null && !isset($set1[$this->extractRowAliasValue($parsed, $a1)])) {
+                            continue;
+                        }
+                        if ($set2 !== null && !isset($set2[$this->extractRowAliasValue($parsed, $a2)])) {
+                            continue;
+                        }
+                        $cnt++;
+                        $tot += (float) $r->montant;
                     }
-                } else {
-                    $v2 = $this->isTypoCol($vcol2)
-                        ? $this->expandTypoValsForBatch($s2, $bid, $vcol2, $updatedAt, $rawHeaders)
-                        : $s2;
-                    [$e2, $b2] = $this->unifiedValueExpr($a2);
-                    $m2 = implode(',', array_fill(0, count($v2), '?'));
-                    $q->whereRaw("{$e2} IN ({$m2})", array_merge($b2, $v2));
-                }
-            }
+                });
 
-            $res = $q->selectRaw('COUNT(*) as cnt, COALESCE(SUM(montant), 0) as tot')->first();
-            return [(int) ($res->cnt ?? 0), (float) ($res->tot ?? 0)];
+            return [$cnt, $tot];
         };
 
         try {
             return Cache::rememberForever($cacheKey, $compute);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             return $compute();
         }
     }
@@ -1226,7 +1253,7 @@ class PttController extends Controller
                     $this->batchValueRows((int) $b->id, $label, (string) $b->updated_at, $b->headers);
                 }
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // sans conséquence
         }
     }
@@ -1772,7 +1799,7 @@ class PttController extends Controller
                 }
             }
 
-            // 3) Analyse par CONTENU pour Typologie et Modèle Intervention (ex: M05 où MODELE_INTER = RACC/SAV et MODELE INTER = RACC_IMMEUBLE)
+            // 3) Analyse par CONTENU pour Typologie et Modèle Intervention
             $typoScores = [];
             $modeleScores = [];
             foreach ($batchHeaders as $rh) {
@@ -1796,7 +1823,6 @@ class PttController extends Controller
             arsort($typoScores);
             arsort($modeleScores);
 
-            // Vérifier si les colonnes trouvées par nom pour 'typologie' ont vraiment du contenu
             $hasValidNamedTypo = false;
             if (!empty($map['typologie'])) {
                 foreach ($map['typologie'] as $th) {
@@ -1811,7 +1837,6 @@ class PttController extends Controller
                 $bestTypoCol = (string) array_key_first($typoScores);
                 $map['typologie'] = [$bestTypoCol];
 
-                // Retirer cette colonne de modele_intervention si elle y avait été mise par son nom (ex: MODELE_INTER dans M05)
                 if (!empty($map['modele_intervention'])) {
                     $map['modele_intervention'] = array_values(array_filter(
                         $map['modele_intervention'],
@@ -1820,7 +1845,6 @@ class PttController extends Controller
                 }
             }
 
-            // Si modele_intervention est vide après arbitrage, prendre la colonne dont le contenu est RACC_IMMEUBLE / PLP_PAVILLON
             if (empty($map['modele_intervention']) && !empty($modeleScores)) {
                 $usedForTypo = $map['typologie'] ?? [];
                 foreach ($modeleScores as $mh => $sc) {
@@ -1846,7 +1870,7 @@ class PttController extends Controller
 
         try {
             $mem[$memKey] = Cache::rememberForever('ptt.colmap.v3.' . $bid . '.' . md5($updatedAt), $compute);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $mem[$memKey] = $compute();
         }
 
@@ -1861,10 +1885,6 @@ class PttController extends Controller
         );
     }
 
-    /**
-     * Score [0..1] indiquant si les valeurs d'une colonne correspondent à une Typologie
-     * (RACC, SAV, RACC B2B, SAV BTE, Presta RZO, Pénalité, etc.) et NON à un Modèle (RACC_IMMEUBLE, PLP_PAVILLON).
-     */
     private function scoreTypologieValues(array $values): float
     {
         $total = 0;
@@ -1896,9 +1916,6 @@ class PttController extends Controller
         return $hits / $total;
     }
 
-    /**
-     * Score [0..1] indiquant si les valeurs correspondent à un Modèle d'intervention (RACC_IMMEUBLE, PLP_PAVILLON, etc.).
-     */
     private function scoreModeleInterValues(array $values): float
     {
         $total = 0;
@@ -2586,7 +2603,6 @@ class PttController extends Controller
         }
 
         $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
-        // Garder les formats de date comme dans l'ancien import ; le ReadFilter borne la mémoire.
         $reader->setReadDataOnly(false);
         $chunkSize = 1000;
         $filter = new class implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter {
@@ -2604,7 +2620,6 @@ class PttController extends Controller
             throw new RuntimeException('Le classeur XLS ne contient aucune feuille lisible.');
         }
 
-        // On lit d’abord le premier bloc pour identifier la feuille active, comme l’ancien import.
         $filter->startRow = 1;
         $filter->endRow = $chunkSize;
         $book = $reader->load($path);
@@ -2627,7 +2642,6 @@ class PttController extends Controller
         $headers = [];
         $headerRow = null;
 
-        // Recherche de l'en-tête par blocs ; il peut être précédé de lignes de titre.
         for ($scanStart = 1; $scanStart <= $totalRows; $scanStart += $chunkSize) {
             $scanEnd = min($totalRows, $scanStart + $chunkSize - 1);
             if ($scanStart > 1) {
@@ -2693,8 +2707,7 @@ class PttController extends Controller
     }
 
     /**
-     * Valeurs d'une ligne OpenSpout. Pour une cellule « formule », on prend le résultat calculé
-     * (jamais le texte « =... ») : même effet que « Collage spécial → Valeurs » (Ctrl+Maj+V) dans Excel.
+     * Valeurs d'une ligne OpenSpout.
      */
     private function rowValues($row): array
     {
@@ -2759,12 +2772,10 @@ class PttController extends Controller
         }
         if (is_scalar($value) || $value instanceof \Stringable) {
             $s = trim((string) $value);
-            // Erreurs de formules Excel (#N/A, #REF!, ...) : on ne garde pas le message d'erreur
             if ($s !== '' && $s[0] === '#'
                 && preg_match('/^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NULL!|NUM!|SPILL!|CALC!|VALEUR!|NOM\?|NUL!|NOMBRE!)$/i', $s)) {
                 return '';
             }
-            // Texte forcé façon CSV Excel : ="000123"  ->  000123
             if ($s !== '' && $s[0] === '=' && preg_match('/^="(.*)"$/s', $s, $m)) {
                 return trim(str_replace('""', '"', $m[1]));
             }
