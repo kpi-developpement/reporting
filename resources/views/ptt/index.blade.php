@@ -942,7 +942,7 @@
                 : url('/ptt/' . $activeBatch->id . '/montant')))
         : '';
 
-    $hasActiveTableFilters = ($q !== '' || $col !== '' || $exact || !empty($flt) || !empty($sel) || $sort !== '');
+    $hasActiveTableFilters = ($q !== '' || $col !== '' || $exact || !empty($flt) || !empty($sel));
 @endphp
 
 <div class="wrap">
@@ -1167,28 +1167,14 @@
             <table>
                 <thead>
                     <tr>
-                        <th>#</th>
                         @foreach($headers as $h)
                             @php
                                 $isMontantCol = ($activeBatch->montant_column === $h);
-                                $isSorted = ($sort === $h);
-                                $nextDir = ($isSorted && $dir === 'asc') ? 'desc' : 'asc';
                                 $hasColFilter = isset($flt[$h]) || isset($sel[$h]);
-                                $sortUrl = route('ptt.index', array_merge(request()->query(), [
-                                    'mois' => $selectedMois,
-                                    'batch' => $activeBatch->id,
-                                    'sort' => $h,
-                                    'dir' => $nextDir,
-                                ]));
                             @endphp
                             <th class="{{ $isMontantCol ? 'hl-green' : '' }}">
                                 <div class="th-inner">
-                                    <a href="{{ $sortUrl }}" class="th-sort">
-                                        {{ $h }}
-                                        @if($isSorted)
-                                            <i class="fa-solid fa-arrow-{{ $dir === 'asc' ? 'up' : 'down' }}"></i>
-                                        @endif
-                                    </a>
+                                    <span>{{ $h }}</span>
                                     <button type="button"
                                             class="th-flt {{ $hasColFilter ? 'on' : '' }}"
                                             data-col="{{ $h }}"
@@ -1203,14 +1189,13 @@
                 <tbody>
                     @forelse($rows as $r)
                         <tr>
-                            <td class="num-row">{{ $r->row_number }}</td>
                             @foreach($headers as $h)
                                 <td class="{{ $activeBatch->montant_column === $h ? 'num-main' : '' }}">{{ $r->parsed[$h] ?? '' }}</td>
                             @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ count($headers) + 1 }}" style="text-align:center;padding:30px;color:var(--ink-500);">
+                            <td colspan="{{ count($headers) }}" style="text-align:center;padding:30px;color:var(--ink-500);">
                                 Aucune ligne ne correspond aux critères de recherche.
                             </td>
                         </tr>

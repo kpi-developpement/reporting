@@ -311,8 +311,9 @@ class PttController extends Controller
         $exact = $request->boolean('exact');
         $flt = is_array($request->query('flt')) ? $request->query('flt') : [];
         $sel = is_array($request->query('sel')) ? $request->query('sel') : [];
-        $sort = trim((string) $request->query('sort', ''));
-        $dir = strtolower((string) $request->query('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+        // L'ordre d'affichage suit toujours l'ordre original du fichier Excel.
+        $sort = '';
+        $dir = 'asc';
 
         $monthTotalMontant = (float) $batches->sum('total_montant');
         $headers = [];
@@ -337,13 +338,16 @@ class PttController extends Controller
                 }
             }
 
+            // Ne pas afficher une colonne TOTAL ajoutée par d'anciens imports/configurations
+            // lorsqu'elle ne fait pas partie du tableau Excel demandé.
+            $headers = array_values(array_filter($headers, static function ($header) {
+                $normalized = mb_strtoupper(trim((string) $header));
+                return !in_array($normalized, ['TOTAL', 'TOTAL GENERAL', 'TOTAL GÉNÉRAL'], true);
+            }));
+
             if ($col !== '' && !in_array($col, $headers, true)) {
                 $col = '';
             }
-            if ($sort !== '' && !in_array($sort, $headers, true)) {
-                $sort = '';
-            }
-
             $baseQuery = DB::table('ptt_rows')
                 ->where($this->batchFk(), $activeBatch->id);
 
@@ -351,18 +355,10 @@ class PttController extends Controller
 
             $filteredTotal = (float) (clone $baseQuery)->sum('montant');
 
-            if ($sort !== '') {
-                if ($sort === ($activeBatch->montant_column ?? '')) {
-                    $baseQuery->orderBy('montant', $dir);
-                } else {
-                    $baseQuery->orderByRaw($this->textExpr() . ' ' . $dir, [$this->colPath($sort)]);
-                }
-            }
-
             $perPage = 5000;
             $paginator = $baseQuery
                 ->select(['id', 'row_number', 'montant', 'data'])
-                ->orderBy('row_number')
+                ->orderBy('row_number', 'asc')
                 ->paginate($perPage)
                 ->withQueryString();
 
@@ -639,109 +635,70 @@ class PttController extends Controller
     public function values(Request $request, int $batch): JsonResponse
     {
         try {
+            @set_time_limit(120);
+            DB::connection()->disableQueryLog();
+
             $batchRow = DB::table('ptt_batches')
                 ->where('id', $batch)
-                ->first();
+                ->first(['id', 'headers', 'updated_at']);
 
             if (!$batchRow) {
                 return response()->json(['values' => []], 404);
             }
 
             $headers = $this->decodeHeaders($batchRow->headers ?? '[]');
+            $requestedCol = trim((string) $request->query('col', ''));
 
-            // Si les en-têtes ne sont pas enregistrés dans le lot,
-            // les retrouver à partir de la première ligne disponible.
-            if (empty($headers)) {
-                $firstRow = DB::table('ptt_rows')
-                    ->where($this->batchFk(), $batchRow->id)
-                    ->orderBy('row_number')
-                    ->first(['data']);
-
-                $decoded = $firstRow
-                    ? json_decode((string) $firstRow->data, true)
-                    : null;
-
-                if (is_array($decoded)) {
-                    $headers = array_keys($decoded);
-                }
+            if ($requestedCol === '') {
+                return response()->json(['values' => []]);
             }
 
-            $reqCol = trim((string) $request->query('col', ''));
-            $col = '';
-
-            // Comparaison insensible à la casse pour accepter les variantes d'en-tête.
+            // Retrouver le nom exact de la colonne importée (sans tenir compte de la casse).
+            $col = null;
             foreach ($headers as $header) {
-                $header = (string) $header;
-                if (strcasecmp(trim($header), $reqCol) === 0) {
-                    $col = $header;
+                if (strcasecmp(trim((string) $header), $requestedCol) === 0) {
+                    $col = (string) $header;
                     break;
                 }
             }
 
-            if ($col === '') {
+            if ($col === null) {
                 return response()->json([
                     'values' => [],
                     'error' => 'Colonne introuvable',
                 ]);
             }
 
-            @set_time_limit(120);
-            DB::connection()->disableQueryLog();
+            /*
+             * Utiliser le même moteur de lecture que les filtres de la page Synthèse.
+             * Cette méthode résout les alias de colonnes, limite la lecture au lot demandé
+             * et utilise le cache pour éviter de recalculer les valeurs à chaque ouverture.
+             */
+            $groups = $this->batchValueRows(
+                (int) $batchRow->id,
+                $col,
+                (string) ($batchRow->updated_at ?? ''),
+                $batchRow->headers ?? '[]'
+            );
 
-            // Même structure de réponse qu'avant : v, n et tot.
-            $aggregates = [];
+            $items = [];
+            foreach ($groups as $group) {
+                $value = (string) ($group[0] ?? '');
+                $items[] = [
+                    'v' => $value,
+                    'n' => (int) ($group[1] ?? 0),
+                    'tot' => round((float) ($group[2] ?? 0), 2),
+                ];
+            }
 
-            DB::table('ptt_rows')
-                ->where($this->batchFk(), $batchRow->id)
-                ->select(['id', 'data', 'montant'])
-                ->orderBy('id')
-                ->chunkById(1000, function ($rows) use (&$aggregates, $col) {
-                    foreach ($rows as $row) {
-                        $data = json_decode((string) $row->data, true);
-
-                        if (!is_array($data)) {
-                            continue;
-                        }
-
-                        $value = $data[$col] ?? '';
-
-                        if (is_array($value) || is_object($value)) {
-                            $value = json_encode(
-                                $value,
-                                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
-                            );
-                        }
-
-                        $value = trim((string) ($value ?? ''));
-
-                        if (!isset($aggregates[$value])) {
-                            $aggregates[$value] = [
-                                'v' => $value,
-                                'n' => 0,
-                                'tot' => 0.0,
-                            ];
-                        }
-
-                        $aggregates[$value]['n']++;
-                        $aggregates[$value]['tot'] += (float) ($row->montant ?? 0);
-                    }
-                }, 'id', 'id');
-
-            // Garder le même tri et la même limite que l'ancienne requête SQL.
-            $items = array_values($aggregates);
+            // Même ordre que l'ancien filtre : les valeurs les plus fréquentes d'abord.
             usort($items, static function ($a, $b) {
                 return $b['n'] <=> $a['n'];
             });
 
-            $items = array_slice($items, 0, 500);
-
-            foreach ($items as &$item) {
-                $item['tot'] = round((float) $item['tot'], 2);
-            }
-            unset($item);
-
-            return response()->json(['values' => $items]);
-
+            return response()->json([
+                'values' => array_slice($items, 0, 500),
+            ]);
         } catch (Throwable $e) {
             report($e);
 
@@ -2556,7 +2513,7 @@ class PttController extends Controller
             $rowIterator->rewind();
             $rawHeaders = null;
             while ($rowIterator->valid()) {
-                $candidate = $rowIterator->current()->toArray();
+                $candidate = $this->rowValues($rowIterator->current());
                 $rowIterator->next();
                 if ($this->countNonEmptyCells($candidate) >= 2) {
                     $rawHeaders = $candidate;
@@ -2573,7 +2530,7 @@ class PttController extends Controller
             $rows = (function () use ($reader, $rowIterator, $headers) {
                 try {
                     while ($rowIterator->valid()) {
-                        $row = $rowIterator->current()->toArray();
+                        $row = $this->rowValues($rowIterator->current());
                         $rowIterator->next();
                         $assoc = [];
                         $hasValue = false;
@@ -2735,6 +2692,24 @@ class PttController extends Controller
         return [$headers, $rows];
     }
 
+    /**
+     * Valeurs d'une ligne OpenSpout. Pour une cellule « formule », on prend le résultat calculé
+     * (jamais le texte « =... ») : même effet que « Collage spécial → Valeurs » (Ctrl+Maj+V) dans Excel.
+     */
+    private function rowValues($row): array
+    {
+        $out = [];
+        foreach ($row->getCells() as $i => $cell) {
+            if ($cell instanceof \OpenSpout\Common\Entity\Cell\FormulaCell) {
+                $out[$i] = method_exists($cell, 'getComputedValue') ? $cell->getComputedValue() : null;
+            } else {
+                $out[$i] = $cell->getValue();
+            }
+        }
+
+        return $out;
+    }
+
     private function normalizeImportHeaders(array $rawHeaders): array
     {
         $headers = [];
@@ -2783,7 +2758,18 @@ class PttController extends Controller
             return $value ? '1' : '0';
         }
         if (is_scalar($value) || $value instanceof \Stringable) {
-            return trim((string) $value);
+            $s = trim((string) $value);
+            // Erreurs de formules Excel (#N/A, #REF!, ...) : on ne garde pas le message d'erreur
+            if ($s !== '' && $s[0] === '#'
+                && preg_match('/^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NULL!|NUM!|SPILL!|CALC!|VALEUR!|NOM\?|NUL!|NOMBRE!)$/i', $s)) {
+                return '';
+            }
+            // Texte forcé façon CSV Excel : ="000123"  ->  000123
+            if ($s !== '' && $s[0] === '=' && preg_match('/^="(.*)"$/s', $s, $m)) {
+                return trim(str_replace('""', '"', $m[1]));
+            }
+
+            return $s;
         }
         return '';
     }
