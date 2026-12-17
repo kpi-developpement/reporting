@@ -1136,7 +1136,7 @@
     const table = document.querySelector('.tbl-card table');
     if (!table) return;
     const SHEET = @json($sheetKey);
-    const VALUES_URL = @json($batch ? route('penalites.values', ['batch' => $batch->id, 'entreprise' => $entreprise]) : '');
+    const VALUES_URL = @json($batch ? route('penalites.values', ['batch' => $batch->id, 'entreprise' => $entreprise], false) : '');
     const headRow = table.querySelector('thead tr');
     const ths = Array.from(headRow.children);
     const total = ths.length;
@@ -1246,10 +1246,16 @@
         pop.style.display = 'block';
 
         const list = pop.querySelector('#fList');
-        fetch(VALUES_URL + (VALUES_URL.includes('?') ? '&' : '?') + 'sheet=' + encodeURIComponent(SHEET) + '&col=' + encodeURIComponent(col), {headers: {'Accept': 'application/json'}})
-            .then(r => r.json()).then(j => {
+        fetch(VALUES_URL + (VALUES_URL.includes('?') ? '&' : '?') + 'sheet=' + encodeURIComponent(SHEET) + '&col=' + encodeURIComponent(col), {
+            headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}
+        })
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(j => {
                 list.innerHTML = '';
-                j.values.forEach(x => {
+                (j.values || []).forEach(x => {
                     const lab = document.createElement('label');
                     const shown = x.v === '' ? '(vide)' : clean(x.v);
                     lab.dataset.t = shown.toLowerCase();
@@ -1258,6 +1264,9 @@
                     list.appendChild(lab);
                 });
                 if (j.truncated) pop.querySelector('#fNote').textContent = 'Plus de 300 valeurs : utilisez « Contient… ».';
+            })
+            .catch(err => {
+                list.innerHTML = '<div style="padding:10px;color:#be123c;font-size:12px;">Erreur de chargement (' + esc(err.message) + ')</div>';
             });
 
         pop.querySelector('#fSearch').oninput = e => {
@@ -1322,7 +1331,7 @@
 <script>
 (function () {
     const token = document.querySelector('meta[name="csrf-token"]').content;
-    const url = (id) => @json(url('/penalites/rows')) + '/' + id + '?entreprise=' + encodeURIComponent(@json($entreprise));
+    const url = (id) => '/penalites/rows/' + id + '?entreprise=' + encodeURIComponent(@json($entreprise));
     const num = (v) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
     function applyTotals(t) {

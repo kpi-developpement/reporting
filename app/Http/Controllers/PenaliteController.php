@@ -360,27 +360,56 @@ class PenaliteController extends Controller
     {
         $company = strtolower((string) $request->query('entreprise', ''));
         abort_unless(in_array($company, ['kyntus', 'tisseo'], true), 404);
+
         $sheetKey = (string) $request->query('sheet', '');
         abort_unless(isset(self::SHEETS[$sheetKey]), 404);
+
         $spec = self::SHEETS[$sheetKey];
         $map = $this->colMap($spec);
         $col = (string) $request->query('col', '');
         abort_unless(isset($map[$col]), 404);
-        [$expr, $bind] = $map[$col];
 
-        $rows = DB::table('penalite_rows')
-            ->where('batch_id', $batch)->where('sheet', $sheetKey)
-            ->whereExists(function ($q) use ($batch, $company) {
-                $q->selectRaw('1')->from('penalite_batches')->whereColumn('penalite_batches.id', 'penalite_rows.batch_id')->where('penalite_batches.entreprise', $company)->where('penalite_batches.id', $batch);
-            })
-            ->selectRaw("COALESCE(CAST($expr AS CHAR), '') AS v, COUNT(*) AS n", $bind)
-            ->groupBy('v')->orderByDesc('n')->limit(301)->get();
+        $batchExists = DB::table('penalite_batches')
+            ->where('id', $batch)
+            ->where('entreprise', $company)
+            ->exists();
+        abort_unless($batchExists, 404);
 
-        $truncated = $rows->count() > 300;
+        $directCols = [
+            'Montant' => 'montant',
+            'Commentaire KYNTUS' => 'commentaire',
+            'Montant final' => 'montant_final',
+        ];
+        $selectCol = $directCols[$col] ?? 'data';
+
+        $counts = [];
+        $cursor = DB::table('penalite_rows')
+            ->where('batch_id', $batch)
+            ->where('sheet', $sheetKey)
+            ->select($selectCol)
+            ->cursor();
+
+        foreach ($cursor as $r) {
+            if ($selectCol === 'data') {
+                $d = json_decode((string) $r->data, true) ?: [];
+                $val = isset($d[$col]) && $d[$col] !== null ? (string) $d[$col] : '';
+            } else {
+                $raw = $r->{$selectCol};
+                $val = $raw === null ? '' : (string) $raw;
+            }
+            $counts[$val] = ($counts[$val] ?? 0) + 1;
+        }
+
+        arsort($counts);
+        $truncated = count($counts) > 300;
+        $values = [];
+        foreach (array_slice($counts, 0, 300, true) as $v => $n) {
+            $values[] = ['v' => (string) $v, 'n' => (int) $n];
+        }
 
         return response()->json([
             'truncated' => $truncated,
-            'values' => $rows->take(300)->map(fn ($r) => ['v' => (string) $r->v, 'n' => (int) $r->n])->values(),
+            'values' => $values,
         ]);
     }
 
