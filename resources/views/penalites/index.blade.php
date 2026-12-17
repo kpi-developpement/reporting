@@ -1136,7 +1136,11 @@
     const table = document.querySelector('.tbl-card table');
     if (!table) return;
     const SHEET = @json($sheetKey);
-    const VALUES_URL = @json($batch ? route('penalites.values', ['batch' => $batch->id, 'entreprise' => $entreprise], false) : '');
+    const VALUES_URL = (() => {
+        const raw = @json($batch ? route('penalites.values', ['batch' => $batch->id, 'entreprise' => $entreprise]) : '');
+        if (!raw) return '';
+        try { const u = new URL(raw, location.origin); return u.pathname + u.search; } catch (e) { return raw; }
+    })();
     const headRow = table.querySelector('thead tr');
     const ths = Array.from(headRow.children);
     const total = ths.length;
@@ -1331,7 +1335,11 @@
 <script>
 (function () {
     const token = document.querySelector('meta[name="csrf-token"]').content;
-    const url = (id) => '/penalites/rows/' + id + '?entreprise=' + encodeURIComponent(@json($entreprise));
+    const commentBase = (() => {
+        const raw = @json(url('/penalites/rows'));
+        try { return new URL(raw, location.origin).pathname; } catch (e) { return '/penalites/rows'; }
+    })();
+    const url = (id) => commentBase + '/' + id + '?entreprise=' + encodeURIComponent(@json($entreprise));
     const num = (v) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
     function applyTotals(t) {
