@@ -1,4 +1,4 @@
-{{-- Barre de navigation commune (Accueil, Kyntus, Tisseo, PTT, Suivi mensuel, Utilisateurs). Usage : @include('partials.topbar') --}}
+{{-- Barre de navigation commune (Accueil, Kyntus, Tisseo, PTT, Pénalités, Suivi mensuel, Utilisateurs). Usage : @include('partials.topbar') --}}
 @php
     $tbUser    = auth()->user();
     $tbIsAdmin = $tbUser && $tbUser->role === 'admin';
@@ -9,13 +9,15 @@
     // société courante pour le lien « Suivi mensuel »
     $tbSoc = in_array(request('societe'), ['kyntus', 'tesseo'], true) ? request('societe') : ($tbKyntus ? 'kyntus' : 'tesseo');
 
-    // onglet actif : passé en paramètre (home | kyntus | tesseo | ptt | suivi | users) ou détecté automatiquement
+    // onglet actif : passé en paramètre (home | kyntus | tesseo | ptt | penalites | suivi | users) ou détecté automatiquement
     $tbActive = $active ?? null;
     if (!$tbActive) {
         if (request()->routeIs('suivi.*')) {
             $tbActive = 'suivi';
         } elseif (request()->routeIs('ptt.*')) {
             $tbActive = 'ptt';
+        } elseif (request()->routeIs('penalites.*')) {
+            $tbActive = 'penalites';
         } elseif (request()->routeIs('admin.users.*')) {
             $tbActive = 'users';
         } elseif (request()->routeIs('exports.*')) {
@@ -75,6 +77,9 @@
             @endif
             @if(\Illuminate\Support\Facades\Route::has('ptt.index'))
                 <a href="{{ route('ptt.index') }}" class="{{ $tbActive === 'ptt' ? 'active' : '' }}"><i class="fa-solid fa-folder-open"></i> PTT</a>
+            @endif
+            @if(\Illuminate\Support\Facades\Route::has('penalites.index'))
+                <a href="{{ route('penalites.index') }}" class="{{ $tbActive === 'penalites' ? 'active' : '' }}"><i class="fa-solid fa-gavel"></i> Pénalités</a>
             @endif
             @if($tbIsAdmin)
                 <a href="{{ route('suivi.index', ['societe' => $tbSoc]) }}" class="{{ $tbActive === 'suivi' ? 'active' : '' }}"><i class="fa-solid fa-table-list"></i> Suivi mensuel</a>

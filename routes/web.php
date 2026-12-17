@@ -10,6 +10,7 @@ use App\Http\Controllers\SuiviEtapeController;
 use App\Http\Controllers\Utilisateur\AccueilController;
 use App\Http\Controllers\SuiviSearchController;
 use App\Http\Controllers\PttController;
+use App\Http\Controllers\PenaliteController;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -42,6 +43,13 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/ptt/{id}/sum', [PttController::class, 'sumColumns'])->whereNumber('id')->name('ptt.sum');
     Route::get('/ptt/{id}/sum-columns', [PttController::class, 'sumColumns'])->whereNumber('id')->name('ptt.sumColumns');
 
+    // Pénalités mensuelles : consultation et export CSV.
+    Route::get('/penalites', [PenaliteController::class, 'index'])->name('penalites.index');
+    Route::get('/penalites/suivi-annuel', [PenaliteController::class, 'annual'])->name('penalites.annual');
+    Route::get('/penalites/{batch}/values', [PenaliteController::class, 'values'])->whereNumber('batch')->name('penalites.values');
+    Route::get('/penalites/{batch}/export/{sheet}', [PenaliteController::class, 'export'])
+        ->whereNumber('batch')->where('sheet', 'all|audits|check|malfacons|expertises|coupures')->name('penalites.export');
+
     // Administration des comptes : ADMIN uniquement.
     Route::middleware(['access:admin', 'ionos.sync'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/utilisateurs', [AdminUserController::class, 'index'])->name('users.index');
@@ -54,6 +62,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Gestion des exports (import, calculs CQ/MT facturé, consultation et téléchargement) :
     // Sans 'ionos.sync' pour éviter le blocage et le timeout sur les gros fichiers RACC.
     Route::middleware(['access:admin'])->group(function () {
+        Route::post('/penalites/suivi-annuel', [PenaliteController::class, 'saveAnnual'])->name('penalites.annual.save');
         Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
         Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
         Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
@@ -68,6 +77,11 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/ptt/{id}/montant', [PttController::class, 'setMontant'])->whereNumber('id')->name('ptt.setMontant');
         Route::post('/ptt/{id}/set-montant', [PttController::class, 'setMontant'])->whereNumber('id')->name('ptt.montant');
         Route::delete('/ptt/{id}', [PttController::class, 'destroy'])->whereNumber('id')->name('ptt.destroy');
+
+        // Pénalités : import du fichier mensuel, commentaires KYNTUS, suppression (ADMIN).
+        Route::post('/penalites/import', [PenaliteController::class, 'store'])->name('penalites.store');
+        Route::post('/penalites/rows/{row}', [PenaliteController::class, 'comment'])->whereNumber('row')->name('penalites.comment');
+        Route::delete('/penalites/{batch}', [PenaliteController::class, 'destroy'])->whereNumber('batch')->name('penalites.destroy');
 
         // Suivi mensuel (RACC / SAV / PRESTA / B2B) : ADMIN uniquement.
         Route::get('/suivi', [SuiviController::class, 'index'])->name('suivi.index');
