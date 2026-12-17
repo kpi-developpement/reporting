@@ -36,8 +36,7 @@ class PenaliteController extends Controller
     /**
      * Feuilles et colonnes affichées (= colonnes orange du classeur, dans l'ordre d'Excel).
      * tone : gold = orange/jaune FFC000, orange = orange foncé ED7D31.
-     * La colonne « Montant » est toujours ajoutée à la fin ; Audits tech ajoute en plus
-     * « Commentaire KYNTUS » et « Montant » final.
+     * La colonne « Montant », « Commentaire KYNTUS » et « Montant » final sont ajoutés sur toutes les feuilles.
      */
     public const SHEETS = [
         'audits' => [
@@ -55,7 +54,7 @@ class PenaliteController extends Controller
             'sheet' => 'Check-voisinage',
             'label' => 'Check-voisinage',
             'ref' => 'Intervention number',
-            'editable' => false,
+            'editable' => true,
             'cols' => [
                 ['AN_MOIS_TEXT', 'gold'], ['Intervention number', 'gold'], ['departement', 'gold'],
                 ['typeIntervention', 'gold'], ['DATE_INTER', 'gold'], ['nombreVoisinsKO', 'gold'],
@@ -66,7 +65,7 @@ class PenaliteController extends Controller
             'sheet' => 'Malfaçons OI',
             'label' => 'Malfaçons OI',
             'ref' => 'Numéro',
-            'editable' => false,
+            'editable' => true,
             'cols' => [
                 ['Numéro', 'gold'], ['Sous-catégorie', 'gold'], ['Date de création', 'gold'],
                 ['Dernier CR', 'gold'], ['Département', 'gold'], ['Délais', 'gold'],
@@ -76,7 +75,7 @@ class PenaliteController extends Controller
             'sheet' => 'Expertises SAV',
             'label' => 'Expertises perdues SAV',
             'ref' => 'AUTO_Numéro_de_la_SIG',
-            'editable' => false,
+            'editable' => true,
             'cols' => [
                 ['AUTO_Numéro_de_la_SIG', 'gold'], ['AUTO_Numéro_du_ticket', 'gold'],
                 ['BAT_Numero intervention maint', 'gold'], ['BAT_Responsabilité finale', 'gold'],
@@ -86,7 +85,7 @@ class PenaliteController extends Controller
             'sheet' => 'Taux de coupures',
             'label' => 'Coupures clients',
             'ref' => 'IDNT_RDV',
-            'editable' => false,
+            'editable' => true,
             'cols' => [
                 ['MOIS_COLLECTION', 'gold'], ['Département', 'gold'], ['ID_TECH', 'gold'], ['IDNT_RDV', 'gold'],
                 ['Nb_clients_coupes_rdv', 'gold'], ['Nb_clients_coupes_mois', 'gold'],
@@ -451,14 +450,22 @@ class PenaliteController extends Controller
             $company = (string) $request->input('entreprise');
 
             DB::transaction(function () use ($mois, $name, $sheetsData, $company) {
-                // Réimport du même mois : on remplace, en gardant les commentaires déjà saisis.
+                // Réimport du même mois : on remplace, en gardant les commentaires déjà saisis sur toutes les feuilles.
                 $old = DB::table('penalite_batches')->where('entreprise', $company)->where('mois', $mois)->first();
                 $keptComments = [];
                 if ($old) {
-                    $keptComments = DB::table('penalite_rows')
-                        ->where('batch_id', $old->id)->where('sheet', 'audits')
-                        ->whereNotNull('commentaire')->where('commentaire', '!=', '')
-                        ->get(['ref', 'statut', 'commentaire'])->keyBy('ref')->all();
+                    $oldRows = DB::table('penalite_rows')
+                        ->where('batch_id', $old->id)
+                        ->whereNotNull('ref')->where('ref', '!=', '')
+                        ->where(function ($q) {
+                            $q->where(function ($qq) {
+                                $qq->whereNotNull('commentaire')->where('commentaire', '!=', '');
+                            })->orWhereNotNull('statut');
+                        })
+                        ->get(['sheet', 'ref', 'statut', 'commentaire']);
+                    foreach ($oldRows as $oldRow) {
+                        $keptComments[$oldRow->sheet][$oldRow->ref] = $oldRow;
+                    }
                     DB::table('penalite_batches')->where('id', $old->id)->delete();
                 }
 
@@ -476,22 +483,23 @@ class PenaliteController extends Controller
                     $n = 0;
                     foreach ($rows as $r) {
                         $n++;
+                        $ref = $r['ref'] !== '' ? Str::limit($r['ref'], 100, '') : '';
                         $statut = $r['statut'];
                         $comment = $r['commentaire'];
-                        if ($key === 'audits' && $r['ref'] !== '' && isset($keptComments[$r['ref']]) && $comment === '') {
-                            $statut = $keptComments[$r['ref']]->statut;
-                            $comment = (string) $keptComments[$r['ref']]->commentaire;
+                        if ($ref !== '' && isset($keptComments[$key][$ref]) && $comment === '' && $statut === null) {
+                            $statut = $keptComments[$key][$ref]->statut;
+                            $comment = (string) $keptComments[$key][$ref]->commentaire;
                         }
                         $chunk[] = [
                             'batch_id' => $batchId,
                             'sheet' => $key,
                             'row_number' => $n,
-                            'ref' => $r['ref'] !== '' ? Str::limit($r['ref'], 100, '') : null,
+                            'ref' => $ref !== '' ? $ref : null,
                             'data' => json_encode($r['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
                             'montant' => $r['montant'],
-                            'statut' => $key === 'audits' ? $statut : null,
-                            'commentaire' => $key === 'audits' && $comment !== '' ? $comment : null,
-                            'montant_final' => $key === 'audits' ? $this->finalAmount($statut, $r['montant']) : null,
+                            'statut' => $statut,
+                            'commentaire' => $comment !== '' ? $comment : null,
+                            'montant_final' => $this->finalAmount($statut, $r['montant']),
                             'created_at' => $now,
                             'updated_at' => $now,
                         ];
@@ -527,7 +535,7 @@ class PenaliteController extends Controller
     }
 
     /* ===================================================================== */
-    /*  Commentaire KYNTUS (Audits tech)                                      */
+    /*  Commentaire KYNTUS (toutes les feuilles éditables)                    */
     /* ===================================================================== */
 
     public function comment(Request $request, int $row): JsonResponse
@@ -542,7 +550,7 @@ class PenaliteController extends Controller
         $r = DB::table('penalite_rows')->join('penalite_batches', 'penalite_batches.id', '=', 'penalite_rows.batch_id')
             ->where('penalite_rows.id', $row)->where('penalite_batches.entreprise', $company)
             ->select('penalite_rows.*')->first();
-        abort_if(!$r || $r->sheet !== 'audits', 404);
+        abort_if(!$r || !isset(self::SHEETS[$r->sheet]) || !self::SHEETS[$r->sheet]['editable'], 404);
 
         $statut = $data['statut'] ?? null;
         $statut = $statut === '' ? null : $statut;
@@ -844,7 +852,7 @@ class PenaliteController extends Controller
 
             $comment = '';
             $statut = null;
-            if ($key === 'audits' && $idxComment !== null) {
+            if ($spec['editable'] && $idxComment !== null) {
                 $comment = $this->stringify($vals[$idxComment] ?? null);
                 $statut = $this->statutFrom($comment);
             }

@@ -316,10 +316,13 @@ class PttController extends Controller
 
         $monthTotalMontant = (float) $batches->sum('total_montant');
         $headers = [];
+        $cleanFlt = [];
+        $cleanSel = [];
         $filteredTotal = 0.0;
-        $rows = new LengthAwarePaginator([], 0, 5000, 1, [
+        $perPage = 5000;
+        $rows = new LengthAwarePaginator([], 0, $perPage, 1, [
             'path' => $request->url(),
-            'query' => $request->query(),
+            'query' => $request->except('page'),
         ]);
 
         if ($activeBatch) {
@@ -344,34 +347,122 @@ class PttController extends Controller
                 $sort = '';
             }
 
-            $baseQuery = DB::table('ptt_rows')
-                ->where($this->batchFk(), $activeBatch->id);
+            $cleanFlt = $this->cleanFltParams($flt, $headers);
+            $cleanSel = $this->cleanSelParams($sel, $headers);
+            $hasFilters = ($q !== '' || !empty($cleanFlt) || !empty($cleanSel));
+            $montantCol = (string) ($activeBatch->montant_column ?? '');
+            $sortByMontant = ($sort !== '' && $sort === $montantCol);
+            $needsPhpSort = ($sort !== '' && !$sortByMontant);
 
-            $this->applyFilters($baseQuery, $headers, $q, $col, $exact, $flt, $sel);
+            $fk = $this->batchFk();
 
-            $filteredTotal = (float) (clone $baseQuery)->sum('montant');
+            if (!$hasFilters && !$needsPhpSort) {
+                $baseQuery = DB::table('ptt_rows')->where($fk, $activeBatch->id);
+                $filteredTotal = (float) (clone $baseQuery)->sum('montant');
 
-            if ($sort !== '') {
-                if ($sort === ($activeBatch->montant_column ?? '')) {
+                if ($sortByMontant) {
                     $baseQuery->orderBy('montant', $dir);
-                } else {
-                    $baseQuery->orderByRaw($this->textExpr() . ' ' . $dir, [$this->colPath($sort)]);
                 }
+
+                $paginator = $baseQuery
+                    ->select(['id', 'row_number', 'montant', 'data'])
+                    ->orderBy('row_number')
+                    ->paginate($perPage)
+                    ->withQueryString();
+
+                $paginator->getCollection()->transform(function ($r) {
+                    $r->parsed = json_decode((string) $r->data, true) ?: [];
+                    return $r;
+                });
+
+                $rows = $paginator;
+            } else {
+                // Filtrage / tri compatibles MySQL & MariaDB sans JSON_EXTRACT / JSON_UNQUOTE
+                @set_time_limit(180);
+                DB::connection()->disableQueryLog();
+
+                $scanQuery = DB::table('ptt_rows')->where($fk, $activeBatch->id);
+                if ($hasFilters) {
+                    $this->applyPreFilterLikes($scanQuery, $q, $cleanFlt, $cleanSel);
+                }
+
+                $matched = [];
+                $filteredTotal = 0.0;
+
+                $scanQuery
+                    ->select(['id', 'row_number', 'montant', 'data'])
+                    ->orderBy('id')
+                    ->chunkById(1000, function ($chunk) use (
+                        &$matched,
+                        &$filteredTotal,
+                        $hasFilters,
+                        $headers,
+                        $q,
+                        $col,
+                        $exact,
+                        $cleanFlt,
+                        $cleanSel,
+                        $needsPhpSort,
+                        $sortByMontant,
+                        $sort
+                    ) {
+                        foreach ($chunk as $row) {
+                            $parsed = json_decode((string) $row->data, true);
+                            if (!is_array($parsed)) {
+                                $parsed = [];
+                            }
+
+                            if ($hasFilters && !$this->rowMatchesFilters($parsed, $headers, $q, $col, $exact, $cleanFlt, $cleanSel)) {
+                                continue;
+                            }
+
+                            $filteredTotal += (float) ($row->montant ?? 0);
+
+                            if ($needsPhpSort) {
+                                $matched[(int) $row->id] = mb_strtolower($this->valueToString($parsed[$sort] ?? ''));
+                            } elseif ($sortByMontant) {
+                                $matched[(int) $row->id] = (float) ($row->montant ?? 0);
+                            } else {
+                                $matched[(int) $row->id] = (int) $row->row_number;
+                            }
+                        }
+                    }, 'id', 'id');
+
+                if ($needsPhpSort) {
+                    $dir === 'desc' ? arsort($matched, SORT_STRING) : asort($matched, SORT_STRING);
+                } elseif ($sortByMontant) {
+                    $dir === 'desc' ? arsort($matched, SORT_NUMERIC) : asort($matched, SORT_NUMERIC);
+                } else {
+                    asort($matched, SORT_NUMERIC);
+                }
+
+                $totalCount = count($matched);
+                $lastPage = max(1, (int) ceil($totalCount / $perPage));
+                $page = max(1, min((int) $request->query('page', 1), $lastPage));
+                $pageIds = array_slice(array_keys($matched), ($page - 1) * $perPage, $perPage);
+
+                $pageItems = collect();
+                if (!empty($pageIds)) {
+                    $fetched = DB::table('ptt_rows')
+                        ->whereIn('id', $pageIds)
+                        ->select(['id', 'row_number', 'montant', 'data'])
+                        ->get()
+                        ->keyBy('id');
+
+                    foreach ($pageIds as $pid) {
+                        if (isset($fetched[$pid])) {
+                            $r = $fetched[$pid];
+                            $r->parsed = json_decode((string) $r->data, true) ?: [];
+                            $pageItems->push($r);
+                        }
+                    }
+                }
+
+                $rows = new LengthAwarePaginator($pageItems, $totalCount, $perPage, $page, [
+                    'path' => $request->url(),
+                    'query' => $request->except('page'),
+                ]);
             }
-
-            $perPage = 5000;
-            $paginator = $baseQuery
-                ->select(['id', 'row_number', 'montant', 'data'])
-                ->orderBy('row_number')
-                ->paginate($perPage)
-                ->withQueryString();
-
-            $paginator->getCollection()->transform(function ($r) {
-                $r->parsed = json_decode((string) $r->data, true) ?: [];
-                return $r;
-            });
-
-            $rows = $paginator;
         }
 
         return view('ptt.index', [
@@ -389,8 +480,8 @@ class PttController extends Controller
             'q' => $q,
             'col' => $col,
             'exact' => $exact,
-            'flt' => $flt,
-            'sel' => $sel,
+            'flt' => $cleanFlt,
+            'sel' => $cleanSel,
             'sort' => $sort,
             'dir' => $dir,
             'canEdit' => $this->canEdit($request),
@@ -596,17 +687,29 @@ class PttController extends Controller
             $col = '';
         }
 
+        $cleanFlt = $this->cleanFltParams($flt, $headers);
+        $cleanSel = $this->cleanSelParams($sel, $headers);
+        $hasFilters = ($q !== '' || !empty($cleanFlt) || !empty($cleanSel));
+
+        @set_time_limit(180);
+        DB::connection()->disableQueryLog();
+
         $query = DB::table('ptt_rows')->where($this->batchFk(), $batchRow->id);
-        $this->applyFilters($query, $headers, $q, $col, $exact, $flt, $sel);
+        if ($hasFilters) {
+            $this->applyPreFilterLikes($query, $q, $cleanFlt, $cleanSel);
+        }
 
         $byCol = array_fill_keys($validCols, 0.0);
 
         $query->select(['id', 'data'])
             ->orderBy('id')
-            ->chunkById(2000, function ($rows) use (&$byCol, $validCols) {
+            ->chunkById(1000, function ($rows) use (&$byCol, $validCols, $hasFilters, $headers, $q, $col, $exact, $cleanFlt, $cleanSel) {
                 foreach ($rows as $row) {
                     $parsed = json_decode((string) $row->data, true);
                     if (!is_array($parsed)) {
+                        continue;
+                    }
+                    if ($hasFilters && !$this->rowMatchesFilters($parsed, $headers, $q, $col, $exact, $cleanFlt, $cleanSel)) {
                         continue;
                     }
                     foreach ($validCols as $c) {
@@ -615,7 +718,7 @@ class PttController extends Controller
                         }
                     }
                 }
-            });
+            }, 'id', 'id');
 
         foreach ($byCol as $c => $val) {
             $byCol[$c] = round($val, 2);
@@ -2312,65 +2415,147 @@ class PttController extends Controller
     }
 
     /* =========================================================================
-     * HELPERS PRIVÉS
+     * HELPERS PRIVÉS (FILTRAGE COMPATIBLE SANS JSON_EXTRACT / JSON_UNQUOTE)
      * ========================================================================= */
 
-    private function applyFilters($query, array $headers, string $q, string $col, bool $exact, array $flt, array $sel): void
+    private function cleanFltParams(array $flt, array $headers): array
+    {
+        $out = [];
+        foreach ($flt as $c => $val) {
+            if (is_string($c) && is_string($val) && in_array($c, $headers, true)) {
+                $val = trim($val);
+                if ($val !== '') {
+                    $out[$c] = $val;
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function cleanSelParams(array $sel, array $headers): array
+    {
+        $out = [];
+        foreach ($sel as $c => $vals) {
+            if (is_string($c) && is_array($vals) && !empty($vals) && in_array($c, $headers, true)) {
+                $cleanVals = array_values(array_unique(array_filter(
+                    $vals,
+                    fn ($v) => is_string($v)
+                )));
+                if (!empty($cleanVals)) {
+                    $out[$c] = $cleanVals;
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function isAsciiSafeForLike(string $value): bool
+    {
+        return $value !== '' && (bool) preg_match('/^[a-zA-Z0-9 \-_.:\+@]+$/', $value);
+    }
+
+    private function valueToString($value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+        if (is_array($value) || is_object($value)) {
+            return trim((string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+        return trim((string) $value);
+    }
+
+    private function applyPreFilterLikes($query, string $q, array $flt, array $sel): void
+    {
+        if ($this->isAsciiSafeForLike($q)) {
+            $query->whereRaw('LOWER(CAST(data AS CHAR)) LIKE ?', ['%' . $this->escapeLike(mb_strtolower($q)) . '%']);
+        }
+
+        foreach ($flt as $val) {
+            if ($this->isAsciiSafeForLike($val)) {
+                $query->whereRaw('LOWER(CAST(data AS CHAR)) LIKE ?', ['%' . $this->escapeLike(mb_strtolower($val)) . '%']);
+            }
+        }
+
+        foreach ($sel as $vals) {
+            if (in_array('__EMPTY__', $vals, true) || count($vals) > 30) {
+                continue;
+            }
+            $trimmed = [];
+            $allSafe = true;
+            foreach ($vals as $rv) {
+                $rv = trim($rv);
+                if (!$this->isAsciiSafeForLike($rv)) {
+                    $allSafe = false;
+                    break;
+                }
+                $trimmed[] = $rv;
+            }
+            if (!$allSafe || empty($trimmed)) {
+                continue;
+            }
+            $query->where(function ($sub) use ($trimmed) {
+                foreach ($trimmed as $rv) {
+                    $sub->orWhereRaw('LOWER(CAST(data AS CHAR)) LIKE ?', ['%' . $this->escapeLike(mb_strtolower($rv)) . '%']);
+                }
+            });
+        }
+    }
+
+    private function rowMatchesFilters(array $parsed, array $headers, string $q, string $col, bool $exact, array $flt, array $sel): bool
     {
         if ($q !== '') {
-            if ($col !== '' && in_array($col, $headers, true)) {
-                $path = $this->colPath($col);
-                if ($exact) {
-                    $query->whereRaw($this->textExpr() . ' = ?', [$path, $q]);
-                } else {
-                    $query->whereRaw($this->textExpr() . ' LIKE ?', [$path, '%' . $this->escapeLike($q) . '%']);
-                }
-            } elseif (!empty($headers)) {
-                $like = '%' . $this->escapeLike($q) . '%';
-                $query->where(function ($sub) use ($headers, $q, $exact, $like) {
-                    foreach ($headers as $h) {
-                        $path = $this->colPath($h);
-                        if ($exact) {
-                            $sub->orWhereRaw($this->textExpr() . ' = ?', [$path, $q]);
-                        } else {
-                            $sub->orWhereRaw($this->textExpr() . ' LIKE ?', [$path, $like]);
-                        }
+            $ql = mb_strtolower($q);
+            $matchedQ = false;
+
+            if ($col !== '') {
+                $cellVal = mb_strtolower($this->valueToString($parsed[$col] ?? ''));
+                $matchedQ = $exact ? ($cellVal === $ql) : (mb_strpos($cellVal, $ql) !== false);
+            } else {
+                $keysToCheck = !empty($headers) ? $headers : array_keys($parsed);
+                foreach ($keysToCheck as $h) {
+                    $cellVal = mb_strtolower($this->valueToString($parsed[$h] ?? ''));
+                    if ($exact ? ($cellVal === $ql) : (mb_strpos($cellVal, $ql) !== false)) {
+                        $matchedQ = true;
+                        break;
                     }
-                });
+                }
+            }
+
+            if (!$matchedQ) {
+                return false;
             }
         }
 
         foreach ($flt as $c => $val) {
-            if (!is_string($c) || !is_string($val)) {
-                continue;
+            $cellVal = $this->valueToString($parsed[$c] ?? '');
+            if (mb_stripos($cellVal, $val) === false) {
+                return false;
             }
-            $val = trim($val);
-            if ($val === '' || !in_array($c, $headers, true)) {
-                continue;
-            }
-            $query->whereRaw(
-                $this->textExpr() . ' LIKE ?',
-                [$this->colPath($c), '%' . $this->escapeLike($val) . '%']
-            );
         }
 
         foreach ($sel as $c => $vals) {
-            if (!is_string($c) || !is_array($vals) || empty($vals) || !in_array($c, $headers, true)) {
-                continue;
-            }
-            $path = $this->colPath($c);
-            $hasEmpty = in_array('__EMPTY__', $vals, true);
-            $regularVals = array_values(array_filter($vals, fn ($v) => is_string($v) && $v !== '__EMPTY__'));
+            $cellVal = $this->valueToString($parsed[$c] ?? '');
+            $matchedSel = false;
 
-            $query->where(function ($sub) use ($path, $hasEmpty, $regularVals) {
-                if ($hasEmpty) {
-                    $sub->orWhereRaw("COALESCE({$this->textExpr()}, '') = ''", [$path]);
+            if ($cellVal === '' && in_array('__EMPTY__', $vals, true)) {
+                $matchedSel = true;
+            } else {
+                $cellLow = mb_strtolower($cellVal);
+                foreach ($vals as $rv) {
+                    if ($rv !== '__EMPTY__' && $cellLow === mb_strtolower(trim($rv))) {
+                        $matchedSel = true;
+                        break;
+                    }
                 }
-                foreach ($regularVals as $rv) {
-                    $sub->orWhereRaw($this->textExpr() . ' = ?', [$path, $rv]);
-                }
-            });
+            }
+
+            if (!$matchedSel) {
+                return false;
+            }
         }
+
+        return true;
     }
 
     private function colPath(string $column): string
