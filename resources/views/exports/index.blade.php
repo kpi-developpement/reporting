@@ -240,6 +240,7 @@
         .cq-row:last-of-type { border-bottom: none; }
         .cq-k { color: #a6b9dc; font-weight: 600; }
         .cq-v { font-family: 'JetBrains Mono', monospace; font-size: 13.5px; font-weight: 800; color: #ffffff; font-variant-numeric: tabular-nums; transition: color 0.25s ease, transform 0.25s var(--ease-spring); }
+        .cq-v.bump { transform: scale(1.06); color: #7dd3fc; }
         .cq-input { width: 126px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(5, 11, 28, 0.72); color: #ffffff; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; text-align: right; outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease; }
         .cq-input:focus { border-color: #60a5fa; background: rgba(10, 22, 54, 0.92); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); }
         .delta-box { margin-top: 14px; padding: 15px 18px; border-radius: 14px; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24); transition: transform 0.3s var(--ease-spring), box-shadow 0.3s ease; }
@@ -249,6 +250,86 @@
         .delta-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; color: var(--emerald-dark); transition: color 0.25s ease; }
         .delta-val.neg { color: var(--rose); }
         .delta-val.muted { color: var(--ink-400); }
+
+        /* Styles dédiés aux 3 cartes Bonus (même design dark-card) */
+        .cq-row.cq-row-realise {
+            background: rgba(245, 158, 11, 0.11);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            margin: 4px -8px;
+            padding: 10px 10px;
+            border-radius: 10px;
+        }
+        .cq-row.cq-row-realise .cq-k { color: #fde68a; }
+        .cq-row.cq-row-base {
+            background: rgba(56, 189, 248, 0.11);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            margin: 4px -8px 6px;
+            padding: 10px 10px;
+            border-radius: 10px;
+        }
+        .cq-row.cq-row-base .cq-k { color: #bae6fd; }
+        .bonus-bottom {
+            margin-top: auto;
+            padding-top: 8px;
+            display: flex;
+            flex-direction: column;
+        }
+        .bonus-box {
+            padding: 13px 16px;
+            border-radius: 13px;
+            background: rgba(16, 185, 129, 0.18);
+            border: 1px solid rgba(16, 185, 129, 0.48);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            transition: transform 0.3s var(--ease-spring), box-shadow 0.3s ease, background 0.25s ease, border-color 0.25s ease;
+        }
+        .bonus-box.neg {
+            background: rgba(225, 29, 72, 0.18);
+            border-color: rgba(225, 29, 72, 0.48);
+        }
+        .bonus-box.muted {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(148, 163, 184, 0.2);
+        }
+        .bonus-box.flash { animation: bonusPulse 0.45s var(--ease-spring); }
+        @keyframes bonusPulse {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.022); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28); }
+            100% { transform: scale(1); }
+        }
+        .bonus-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #6ee7b7;
+        }
+        .bonus-box.neg .bonus-label { color: #fda4af; }
+        .bonus-box.muted .bonus-label { color: #a6b9dc; }
+        .bonus-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15.5px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: #34d399;
+        }
+        .bonus-box.neg .bonus-val { color: #fb7185; }
+        .bonus-box.muted .bonus-val { color: #8ba3d0; }
+        .empty-card-msg {
+            position: relative;
+            z-index: 1;
+            margin-top: 20px;
+            padding: 18px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px dashed rgba(148, 163, 184, 0.25);
+            color: #9fb4dc;
+            font-size: 13px;
+            text-align: center;
+        }
 
         .btn-save { position: relative; margin-top: 14px; width: 100%; height: 42px; border: none; border-radius: 12px; background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #1e40af 100%); color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 8px 20px rgba(29, 78, 216, 0.38); transition: transform 0.26s var(--ease-spring), box-shadow 0.26s ease, filter 0.25s ease; overflow: hidden; }
         .btn-save::after { content: ""; position: absolute; top: 0; left: -120%; width: 70%; height: 100%; background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%); transition: left 0.65s var(--ease-spring); pointer-events: none; }
@@ -386,6 +467,14 @@
     $chartByYear = [];
     $yearCalcs = [];
 
+    $toFloatOrNull = static function ($arr, string $key): ?float {
+        if (!is_array($arr) || !array_key_exists($key, $arr)) {
+            return null;
+        }
+        $v = $arr[$key];
+        return ($v !== null && $v !== '') ? (float) $v : null;
+    };
+
     foreach ($allBatches as $b) {
         $bType = $b->type;
         if (!in_array($bType, $types, true)) { continue; }
@@ -395,15 +484,22 @@
             $decoded = is_array($b->period_totals) ? $b->period_totals : json_decode((string) $b->period_totals, true);
             if (is_array($decoded)) { $pTotals = $decoded; }
         }
-        if (!empty($pTotals)) {
+        $globalBonus = is_array($pTotals['_global_bonus'] ?? null) ? $pTotals['_global_bonus'] : [];
+        $realPeriods = array_filter(
+            $pTotals,
+            fn ($k) => trim((string) $k) !== '_global_bonus',
+            ARRAY_FILTER_USE_KEY
+        );
+
+        if (!empty($realPeriods)) {
             $monthCountInBatch = 0;
-            foreach ($pTotals as $pkCheck => $_) {
+            foreach ($realPeriods as $pkCheck => $_) {
                 if (!preg_match('/^Y-(20\d{2})$/', trim((string) $pkCheck))) {
                     $monthCountInBatch++;
                 }
             }
 
-            foreach ($pTotals as $pKey => $pVal) {
+            foreach ($realPeriods as $pKey => $pVal) {
                 if (!is_array($pVal)) { continue; }
                 $pStr = trim((string) $pKey);
 
@@ -411,8 +507,10 @@
                     $yKey = $ym[1];
                     if (!isset($yearCalcs[$yKey][$bType])) {
                         $yearCalcs[$yKey][$bType] = [
-                            'cq'         => array_key_exists('cq', $pVal) && $pVal['cq'] !== null && $pVal['cq'] !== '' ? (float) $pVal['cq'] : null,
-                            'mt_facture' => array_key_exists('mt_facture', $pVal) && $pVal['mt_facture'] !== null && $pVal['mt_facture'] !== '' ? (float) $pVal['mt_facture'] : null,
+                            'cq'            => $toFloatOrNull($pVal, 'cq'),
+                            'mt_facture'    => $toFloatOrNull($pVal, 'mt_facture'),
+                            'bonus_cq'      => $toFloatOrNull($pVal, 'bonus_cq'),
+                            'bonus_cq_base' => $toFloatOrNull($pVal, 'bonus_cq_base'),
                         ];
                     }
                     continue;
@@ -431,8 +529,8 @@
                         $hasPeriodFac = array_key_exists('mt_facture', $pVal);
 
                         if ($hasPeriodCq || $hasPeriodFac) {
-                            $cqCell = $hasPeriodCq && $pVal['cq'] !== null && $pVal['cq'] !== '' ? (float) $pVal['cq'] : null;
-                            $facCell = $hasPeriodFac && $pVal['mt_facture'] !== null && $pVal['mt_facture'] !== '' ? (float) $pVal['mt_facture'] : null;
+                            $cqCell = $toFloatOrNull($pVal, 'cq');
+                            $facCell = $toFloatOrNull($pVal, 'mt_facture');
                         } elseif ($monthCountInBatch === 1) {
                             $cqCell = $b->cq !== null ? (float) $b->cq : null;
                             $facCell = $b->mt_facture !== null ? (float) $b->mt_facture : null;
@@ -442,12 +540,14 @@
                         }
 
                         $chartByYear[$yrKey][$bType][$mo] = [
-                            'batch_id'   => (int) $b->id,
-                            'total'      => round((float) ($pVal['total'] ?? 0), 2),
-                            'brut'       => round((float) ($pVal['total_brut'] ?? 0), 2),
-                            'mat'        => round((float) ($pVal['materiel'] ?? 0), 2),
-                            'cq'         => $cqCell,
-                            'mt_facture' => $facCell,
+                            'batch_id'      => (int) $b->id,
+                            'total'         => round((float) ($pVal['total'] ?? 0), 2),
+                            'brut'          => round((float) ($pVal['total_brut'] ?? 0), 2),
+                            'mat'           => round((float) ($pVal['materiel'] ?? 0), 2),
+                            'cq'            => $cqCell,
+                            'mt_facture'    => $facCell,
+                            'bonus_cq'      => $toFloatOrNull($pVal, 'bonus_cq'),
+                            'bonus_cq_base' => $toFloatOrNull($pVal, 'bonus_cq_base'),
                         ];
                     }
                 }
@@ -461,12 +561,14 @@
             $yrKey = (string) $yr;
             if (!isset($chartByYear[$yrKey][$bType][$mo])) {
                 $chartByYear[$yrKey][$bType][$mo] = [
-                    'batch_id'   => (int) $b->id,
-                    'total'      => round((float) $b->total, 2),
-                    'brut'       => round((float) $b->total_brut, 2),
-                    'mat'        => round((float) ($b->materiel ?? 0), 2),
-                    'cq'         => $b->cq !== null ? (float) $b->cq : null,
-                    'mt_facture' => $b->mt_facture !== null ? (float) $b->mt_facture : null,
+                    'batch_id'      => (int) $b->id,
+                    'total'         => round((float) $b->total, 2),
+                    'brut'          => round((float) $b->total_brut, 2),
+                    'mat'           => round((float) ($b->materiel ?? 0), 2),
+                    'cq'            => $b->cq !== null ? (float) $b->cq : null,
+                    'mt_facture'    => $b->mt_facture !== null ? (float) $b->mt_facture : null,
+                    'bonus_cq'      => $toFloatOrNull($globalBonus, 'bonus_cq'),
+                    'bonus_cq_base' => $toFloatOrNull($globalBonus, 'bonus_cq_base'),
                 ];
             }
         }
@@ -519,7 +621,7 @@
         $periodOptions[] = ['key' => 'M-' . $currentYearForBtns . '-' . $m, 'label' => $moNames[$m], 'year' => $currentYearForBtns, 'month' => $m];
     }
 
-    // Remplir les données par période (chaque période garde ses propres CQ et MT facturé)
+    // Remplir les données par période (chaque période garde ses propres CQ, MT facturé et Bonus)
     foreach ($chartPayload as $yr => $byT) {
         foreach ($types as $t) {
             $latestYrBatchId = $latest->get($t)?->id;
@@ -530,24 +632,28 @@
                 }
             }
             $periodData['Y-' . $yr][$t] = [
-                'batch_id'   => $latestYrBatchId,
-                'net'        => array_sum($byT[$t]['total']),
-                'brut'       => array_sum($byT[$t]['brut']),
-                'mat'        => array_sum($byT[$t]['mat']),
-                'cq'         => $yearCalcs[$yr][$t]['cq'] ?? null,
-                'mt_facture' => $yearCalcs[$yr][$t]['mt_facture'] ?? null,
+                'batch_id'      => $latestYrBatchId,
+                'net'           => array_sum($byT[$t]['total']),
+                'brut'          => array_sum($byT[$t]['brut']),
+                'mat'           => array_sum($byT[$t]['mat']),
+                'cq'            => $yearCalcs[$yr][$t]['cq'] ?? null,
+                'mt_facture'    => $yearCalcs[$yr][$t]['mt_facture'] ?? null,
+                'bonus_cq'      => $yearCalcs[$yr][$t]['bonus_cq'] ?? null,
+                'bonus_cq_base' => $yearCalcs[$yr][$t]['bonus_cq_base'] ?? null,
             ];
         }
         for ($m = 1; $m <= 12; $m++) {
             foreach ($types as $t) {
                 $cell = $chartByYear[$yr][$t][$m] ?? null;
                 $periodData['M-' . $yr . '-' . $m][$t] = [
-                    'batch_id'   => $cell['batch_id'] ?? null,
-                    'net'        => $byT[$t]['total'][$m - 1] ?? 0,
-                    'brut'       => $byT[$t]['brut'][$m - 1] ?? 0,
-                    'mat'        => $byT[$t]['mat'][$m - 1] ?? 0,
-                    'cq'         => $cell['cq'] ?? null,
-                    'mt_facture' => $cell['mt_facture'] ?? null,
+                    'batch_id'      => $cell['batch_id'] ?? null,
+                    'net'           => $byT[$t]['total'][$m - 1] ?? 0,
+                    'brut'          => $byT[$t]['brut'][$m - 1] ?? 0,
+                    'mat'           => $byT[$t]['mat'][$m - 1] ?? 0,
+                    'cq'            => $cell['cq'] ?? null,
+                    'mt_facture'    => $cell['mt_facture'] ?? null,
+                    'bonus_cq'      => $cell['bonus_cq'] ?? null,
+                    'bonus_cq_base' => $cell['bonus_cq_base'] ?? null,
                 ];
             }
         }
@@ -724,6 +830,71 @@
             @endforeach
         </section>
 
+        <!-- ROW 3: BONUS -->
+        <div class="section-label reveal" style="--d: 95ms"><i class="fa-solid fa-award"></i><span>Bonus</span></div>
+        <section class="cards-3">
+            @foreach($types as $type)
+                @php
+                    $batch = $latest->get($type);
+                    $tot = $batch ? (float) $batch->total : 0.0;
+                    $mat = $batch ? (float) ($batch->materiel ?? 0) : 0.0;
+                    $totMinusMat = $tot - $mat;
+                @endphp
+                <article class="dark-card cq-card js-bonus-card reveal" data-type="{{ $type }}" data-total="{{ $tot }}" data-materiel="{{ $mat }}" style="--d: {{ $loop->index * 100 }}ms">
+                    <span class="type-pill"><span class="type-dot"></span>Bonus {{ $type }}</span>
+                    @if($batch)
+                        <form action="{{ route('exports.bonus', $batch) }}" data-action-template="{{ route('exports.bonus', ['batch' => '__BATCH__']) }}" method="POST" class="cq-form">
+                            @csrf
+                            <input type="hidden" name="period_key" class="js-period-key" value="">
+                            <div class="cq-rows">
+                                <div class="cq-row"><span class="cq-k">Totale</span><span class="cq-v js-bonus-total">{{ number_format($tot, 2, ',', ' ') }} €</span></div>
+                                @if($type === 'RACC')
+                                    <div class="cq-row"><span class="cq-k">Matériel</span><span class="cq-v js-bonus-mat">{{ number_format($mat, 2, ',', ' ') }} €</span></div>
+                                    <div class="cq-row"><span class="cq-k">Totale − Matériel</span><span class="cq-v js-bonus-net">{{ number_format($totMinusMat, 2, ',', ' ') }} €</span></div>
+                                @endif
+                                <div class="cq-row">
+                                    <span class="cq-k">CQ réalisé (%)</span>
+                                    @if($canCalc)
+                                        <input type="text" name="bonus_cq" class="cq-input js-bonus-cq-in" value="" placeholder="0.00">
+                                    @else
+                                        <span class="cq-v js-bonus-cq-view">—</span>
+                                    @endif
+                                </div>
+                                <div class="cq-row cq-row-realise">
+                                    <span class="cq-k js-bonus-after-real-label">MT après CQ réalisé</span>
+                                    <span class="cq-v js-bonus-after-real">—</span>
+                                </div>
+                                <div class="cq-row">
+                                    <span class="cq-k">CQ base (%)</span>
+                                    @if($canCalc)
+                                        <input type="text" name="bonus_cq_base" class="cq-input js-bonus-base-in" value="90" placeholder="90">
+                                    @else
+                                        <span class="cq-v js-bonus-base-view">90,00 %</span>
+                                    @endif
+                                </div>
+                                <div class="cq-row cq-row-base">
+                                    <span class="cq-k js-bonus-after-base-label">MT après CQ 90%</span>
+                                    <span class="cq-v js-bonus-after-base">—</span>
+                                </div>
+                            </div>
+
+                            <div class="bonus-bottom">
+                                <div class="bonus-box js-bonus-box muted">
+                                    <span class="bonus-label"><i class="fa-solid fa-star"></i><span>Bonus</span></span>
+                                    <span class="bonus-val js-bonus-val">—</span>
+                                </div>
+                                @if($canCalc)
+                                    <button type="submit" class="btn-save js-ripple"><i class="fa-regular fa-floppy-disk"></i><span>Enregistrer</span></button>
+                                @endif
+                            </div>
+                        </form>
+                    @else
+                        <div class="empty-card-msg">Aucun export <b>{{ $type }}</b> importé pour le calcul du bonus.</div>
+                    @endif
+                </article>
+            @endforeach
+        </section>
+
         @if($isAdmin)
             <section class="white-card import-card reveal" style="--d: 90ms">
                 <div class="import-head">
@@ -872,10 +1043,22 @@
     (function () {
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const fmt = (n) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+        const fmtPctLabel = (n) => {
+            if (Math.abs(n - Math.round(n)) < 0.0001) return Math.round(n) + '%';
+            return fmt(n) + '%';
+        };
         const fmtCompact = (n) => {
             if (n >= 1000000) return (n / 1000000).toFixed(1).replace('.', ',') + ' M€';
             if (n >= 1000) return Math.round(n / 1000) + ' k€';
             return Math.round(n) + ' €';
+        };
+        const parseVal = (s) => {
+            if (s === undefined || s === null) return null;
+            const trimmed = String(s).trim();
+            if (trimmed === '' || trimmed === '—') return null;
+            const clean = trimmed.replace(/[\s\u00a0\u202f€%]/g, '').replace(',', '.');
+            const n = parseFloat(clean);
+            return Number.isFinite(n) ? n : null;
         };
 
         if (!reduced) {
@@ -999,7 +1182,7 @@
             if (area) area.addEventListener('click', toggleBoth);
         });
 
-        // LOGIQUE DES BOUTONS DE PERIODE (chaque période garde ses propres CQ & MT facturé)
+        // LOGIQUE DES BOUTONS DE PERIODE (chaque période garde ses propres CQ, MT facturé et Bonus)
         const periodBtns = document.querySelectorAll('.period-btn');
         const periodNote = document.getElementById('period-note');
         const periodToggleLabel = document.getElementById('period-toggle-label');
@@ -1041,6 +1224,7 @@
             });
             if (periodNote) periodNote.textContent = 'Totaux des cartes : ' + btnLabel;
             updateCqCards();
+            updateBonusCards();
         }
 
         // Les cartes « Contrôle qualité & Delta » affichent uniquement les valeurs de la période sélectionnée
@@ -1108,6 +1292,72 @@
             });
         }
 
+        // Les 3 cartes « Bonus » se synchronisent avec la période sélectionnée
+        function updateBonusCards() {
+            document.querySelectorAll('.js-bonus-card').forEach((card) => {
+                if (typeof card._recalc !== 'function') return;
+                const type = card.dataset.type;
+                if (card.dataset.total0 === undefined) { card.dataset.total0 = card.dataset.total; card.dataset.materiel0 = card.dataset.materiel; }
+
+                let t = 0, m = 0, cqReal = null, cqBase = null, batchId = null;
+                if (!currentPeriodKey) {
+                    t = parseFloat(card.dataset.total0 || '0');
+                    m = parseFloat(card.dataset.materiel0 || '0');
+                } else {
+                    const d = (periodData[currentPeriodKey] && periodData[currentPeriodKey][type]) || {};
+                    t = d.net || 0;
+                    m = d.mat || 0;
+                    cqReal = (d.bonus_cq !== undefined && d.bonus_cq !== null && d.bonus_cq !== '') ? d.bonus_cq : null;
+                    cqBase = (d.bonus_cq_base !== undefined && d.bonus_cq_base !== null && d.bonus_cq_base !== '') ? d.bonus_cq_base : null;
+                    batchId = d.batch_id || null;
+                }
+
+                card.dataset.total = t;
+                card.dataset.materiel = m;
+
+                const setTxt = (sel, v) => { const e = card.querySelector(sel); if (e) e.textContent = fmt(v) + ' €'; };
+                setTxt('.js-bonus-total', t);
+                setTxt('.js-bonus-mat', m);
+                setTxt('.js-bonus-net', t - m);
+
+                const form = card.querySelector('.cq-form');
+                if (form) {
+                    const periodInput = form.querySelector('.js-period-key');
+                    if (periodInput) periodInput.value = currentPeriodKey || '';
+                    if (batchId && form.dataset.actionTemplate) {
+                        form.action = form.dataset.actionTemplate.replace('__BATCH__', String(batchId));
+                    }
+                    const saveBtn = form.querySelector('.btn-save');
+                    if (saveBtn) {
+                        saveBtn.disabled = !batchId;
+                        saveBtn.style.opacity = batchId ? '' : '0.45';
+                        saveBtn.style.cursor = batchId ? '' : 'not-allowed';
+                    }
+                }
+
+                const cqRealIn = card.querySelector('.js-bonus-cq-in');
+                const cqRealView = card.querySelector('.js-bonus-cq-view');
+                if (cqRealIn) {
+                    cqRealIn.value = cqReal !== null ? String(Number(cqReal).toFixed(2)).replace(/\.?0+$/, '') : '';
+                }
+                if (cqRealView) {
+                    cqRealView.textContent = cqReal !== null ? fmt(Number(cqReal)) + ' %' : '—';
+                }
+
+                const cqBaseIn = card.querySelector('.js-bonus-base-in');
+                const cqBaseView = card.querySelector('.js-bonus-base-view');
+                const effectiveBase = cqBase !== null ? Number(cqBase) : 90;
+                if (cqBaseIn) {
+                    cqBaseIn.value = String(effectiveBase.toFixed(2)).replace(/\.?0+$/, '');
+                }
+                if (cqBaseView) {
+                    cqBaseView.textContent = fmt(effectiveBase) + ' %';
+                }
+
+                card._recalc(true);
+            });
+        }
+
         const periodToggle = document.getElementById('period-toggle');
         const periodDropdown = document.getElementById('period-dropdown');
 
@@ -1120,6 +1370,7 @@
             });
         }
 
+        // Calcul ROW 2 : Contrôle qualité & Delta
         document.querySelectorAll('.js-cq-card').forEach((card) => {
             const type = card.dataset.type;
             const cqIn = card.querySelector('.js-cq-in');
@@ -1129,15 +1380,6 @@
             const mtCqOut = card.querySelector('.js-mt-cq');
             const deltaVal = card.querySelector('.js-delta-val');
             const deltaBox = card.querySelector('.js-delta-box');
-
-            const parseVal = (s) => {
-                if (s === undefined || s === null) return null;
-                const trimmed = String(s).trim();
-                if (trimmed === '' || trimmed === '—') return null;
-                const clean = trimmed.replace(/[\s\u00a0\u202f€%]/g, '').replace(',', '.');
-                const n = parseFloat(clean);
-                return Number.isFinite(n) ? n : null;
-            };
 
             function recalc(silent) {
                 const total = parseFloat(card.dataset.total || '0');
@@ -1185,6 +1427,76 @@
 
             if (cqIn) cqIn.addEventListener('input', () => recalc());
             if (facIn) facIn.addEventListener('input', () => recalc());
+            card._recalc = recalc;
+        });
+
+        // Calcul ROW 3 : Bonus (RACC : ((MT-MAT)*CQ)+MAT | SAV & PRESTA : MT*CQ | Bonus = MT AP CQ réalisé - MT AP CQ base)
+        document.querySelectorAll('.js-bonus-card').forEach((card) => {
+            const type = card.dataset.type;
+            const cqRealIn = card.querySelector('.js-bonus-cq-in');
+            const cqRealView = card.querySelector('.js-bonus-cq-view');
+            const cqBaseIn = card.querySelector('.js-bonus-base-in');
+            const cqBaseView = card.querySelector('.js-bonus-base-view');
+            const afterRealLabel = card.querySelector('.js-bonus-after-real-label');
+            const afterRealOut = card.querySelector('.js-bonus-after-real');
+            const afterBaseLabel = card.querySelector('.js-bonus-after-base-label');
+            const afterBaseOut = card.querySelector('.js-bonus-after-base');
+            const bonusBox = card.querySelector('.js-bonus-box');
+            const bonusVal = card.querySelector('.js-bonus-val');
+
+            function recalc(silent) {
+                const total = parseFloat(card.dataset.total || '0');
+                const mat = parseFloat(card.dataset.materiel || '0');
+                const cqReal = cqRealIn ? parseVal(cqRealIn.value) : (cqRealView ? parseVal(cqRealView.textContent) : null);
+                const cqBase = cqBaseIn ? parseVal(cqBaseIn.value) : (cqBaseView ? parseVal(cqBaseView.textContent) : 90);
+
+                const calcAfter = (pct) => {
+                    if (pct === null) return null;
+                    return type === 'RACC'
+                        ? ((total - mat) * (pct / 100)) + mat
+                        : total * (pct / 100);
+                };
+
+                const afterReal = calcAfter(cqReal);
+                const afterBase = calcAfter(cqBase);
+
+                if (afterRealLabel) {
+                    afterRealLabel.textContent = cqReal !== null ? 'MT après CQ ' + fmtPctLabel(cqReal) : 'MT après CQ réalisé';
+                }
+                if (afterRealOut) {
+                    afterRealOut.textContent = afterReal === null ? '—' : fmt(afterReal) + ' €';
+                }
+
+                if (afterBaseLabel) {
+                    afterBaseLabel.textContent = cqBase !== null ? 'MT après CQ ' + fmtPctLabel(cqBase) : 'MT après CQ base';
+                }
+                if (afterBaseOut) {
+                    afterBaseOut.textContent = afterBase === null ? '—' : fmt(afterBase) + ' €';
+                }
+
+                let bonus = null;
+                if (afterReal !== null && afterBase !== null) {
+                    bonus = afterReal - afterBase;
+                }
+
+                if (bonusBox && bonusVal) {
+                    if (bonus === null) {
+                        bonusVal.textContent = '—';
+                        bonusBox.className = 'bonus-box js-bonus-box muted';
+                    } else {
+                        bonusVal.textContent = fmt(bonus) + ' €';
+                        bonusBox.className = 'bonus-box js-bonus-box' + (bonus < 0 ? ' neg' : '');
+                        if (silent !== true) {
+                            bonusBox.classList.remove('flash');
+                            void bonusBox.offsetWidth;
+                            bonusBox.classList.add('flash');
+                        }
+                    }
+                }
+            }
+
+            if (cqRealIn) cqRealIn.addEventListener('input', () => recalc());
+            if (cqBaseIn) cqBaseIn.addEventListener('input', () => recalc());
             card._recalc = recalc;
         });
 

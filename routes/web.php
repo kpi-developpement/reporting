@@ -59,12 +59,13 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::patch('/utilisateurs/{user}/password', [AdminUserController::class, 'resetPassword'])->name('users.password');
     });
 
-    // Gestion des exports (import, calculs CQ/MT facturé, consultation et téléchargement) :
+    // Gestion des exports (import, calculs CQ/MT facturé, Bonus, consultation et téléchargement) :
     // Sans 'ionos.sync' pour éviter le blocage et le timeout sur les gros fichiers RACC.
     Route::middleware(['access:admin'])->group(function () {
         Route::post('/penalites/suivi-annuel', [PenaliteController::class, 'saveAnnual'])->name('penalites.annual.save');
         Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
         Route::post('/exports/{batch}/calcul', [ExportController::class, 'saveCalc'])->whereNumber('batch')->name('exports.calc');
+        Route::post('/exports/{batch}/bonus', [ExportController::class, 'saveBonus'])->whereNumber('batch')->name('exports.bonus');
         Route::get('/exports/{batch}', [ExportController::class, 'show'])->whereNumber('batch')->name('exports.show');
         Route::get('/exports/{batch}/original', [ExportController::class, 'downloadOriginal'])->whereNumber('batch')->name('exports.original');
     });

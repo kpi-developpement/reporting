@@ -350,6 +350,8 @@ class ExportController extends Controller
                     'materiel' => round($v['materiel'], 2),
                     'cq' => null,
                     'mt_facture' => null,
+                    'bonus_pct' => null,
+                    'bonus_mt_facture' => null,
                 ];
             }
 
@@ -523,13 +525,13 @@ class ExportController extends Controller
             }
         } elseif (preg_match('/^Y-(20\d{2})$/', $periodKey)) {
             $existingY = is_array($pt[$periodKey] ?? null) ? $pt[$periodKey] : [];
-            $pt[$periodKey] = [
+            $pt[$periodKey] = array_merge($existingY, [
                 'total' => (float) ($existingY['total'] ?? 0),
                 'total_brut' => (float) ($existingY['total_brut'] ?? 0),
                 'materiel' => (float) ($existingY['materiel'] ?? 0),
                 'cq' => $cqVal,
                 'mt_facture' => $mtFacVal,
-            ];
+            ]);
             $update['period_totals'] = json_encode($pt, self::JSON_SAFE);
         } else {
             $update['cq'] = $cqVal;
@@ -551,6 +553,131 @@ class ExportController extends Controller
         return redirect()
             ->route('exports.index', $redirectParams)
             ->with('success', "Calcul {$batch->type} enregistré.");
+    }
+
+    public function saveBonus(Request $request, ExportBatch $batch)
+    {
+        $this->requireAdmin();
+
+        $clean = fn ($v) => str_replace(
+            [' ', "\xc2\xa0", "\xe2\x80\xaf"],
+            '',
+            (string) $v
+        );
+
+        $request->merge([
+            'bonus_pct' => $clean($request->input('bonus_pct')),
+            'bonus_mt_facture' => $clean($request->input('bonus_mt_facture')),
+        ]);
+
+        $data = $request->validate([
+            'bonus_pct' => [
+                'nullable',
+                'regex:/^\d{1,3}([.,]\d{1,2})?$/',
+            ],
+            'bonus_mt_facture' => [
+                'nullable',
+                'regex:/^\d{1,13}([.,]\d{1,2})?$/',
+            ],
+            'period_key' => [
+                'nullable',
+                'string',
+                'max:20',
+            ],
+        ], [
+            'bonus_pct.regex' => 'Le Bonus doit être un pourcentage valide (ex. 5 ou 2,5).',
+            'bonus_mt_facture.regex' => 'Le montant facturé doit être un nombre positif (ex. 15000 ou 15000,50).',
+        ]);
+
+        $bonusPct = ($data['bonus_pct'] ?? '') === ''
+            ? null
+            : (float) str_replace(',', '.', $data['bonus_pct']);
+
+        $bonusFac = ($data['bonus_mt_facture'] ?? '') === ''
+            ? null
+            : (float) str_replace(',', '.', $data['bonus_mt_facture']);
+
+        $periodKey = trim((string) ($data['period_key'] ?? ''));
+
+        $pt = is_array($batch->period_totals)
+            ? $batch->period_totals
+            : json_decode((string) $batch->period_totals, true);
+
+        if (!is_array($pt)) {
+            $pt = [];
+        }
+
+        if (preg_match('/^M-(20\d{2})-(\d{1,2})$/', $periodKey, $pm)) {
+            $targetYr = (int) $pm[1];
+            $targetMo = (int) $pm[2];
+            $batchYear = $batch->created_at ? (int) $batch->created_at->format('Y') : (int) date('Y');
+
+            $matchedKey = null;
+            foreach ($pt as $k => $v) {
+                $kStr = trim((string) $k);
+                $yr = $batchYear;
+                $mo = null;
+
+                if (preg_match('/(20\d{2})[-_\/\s]+M?[-_]?(\d{1,2})\b/i', $kStr, $m)) {
+                    $yr = (int) $m[1];
+                    $mo = (int) $m[2];
+                } elseif (preg_match('/\b(\d{1,2})[-_\/\s]+(20\d{2})\b/', $kStr, $m)) {
+                    $mo = (int) $m[1];
+                    $yr = (int) $m[2];
+                } elseif (preg_match('/M[-_\s]?(\d{1,2})\b/i', $kStr, $m)) {
+                    $mo = (int) $m[1];
+                }
+
+                if ($yr === $targetYr && $mo === $targetMo) {
+                    $matchedKey = $k;
+                    break;
+                }
+            }
+
+            if ($matchedKey === null) {
+                $matchedKey = sprintf('%04d-M%02d', $targetYr, $targetMo);
+                $pt[$matchedKey] = [
+                    'total' => 0,
+                    'total_brut' => 0,
+                    'materiel' => 0,
+                    'cq' => null,
+                    'mt_facture' => null,
+                ];
+            }
+
+            $pt[$matchedKey]['bonus_pct'] = $bonusPct;
+            $pt[$matchedKey]['bonus_mt_facture'] = $bonusFac;
+        } elseif (preg_match('/^Y-(20\d{2})$/', $periodKey)) {
+            $existingY = is_array($pt[$periodKey] ?? null) ? $pt[$periodKey] : [];
+            $pt[$periodKey] = array_merge($existingY, [
+                'total' => (float) ($existingY['total'] ?? 0),
+                'total_brut' => (float) ($existingY['total_brut'] ?? 0),
+                'materiel' => (float) ($existingY['materiel'] ?? 0),
+                'bonus_pct' => $bonusPct,
+                'bonus_mt_facture' => $bonusFac,
+            ]);
+        } else {
+            $pt['_global_bonus'] = [
+                'bonus_pct' => $bonusPct,
+                'bonus_mt_facture' => $bonusFac,
+            ];
+        }
+
+        DB::table('export_batches')
+            ->where('id', $batch->id)
+            ->where('societe', $batch->societe)
+            ->update([
+                'period_totals' => json_encode($pt, self::JSON_SAFE),
+            ]);
+
+        $redirectParams = ['societe' => $batch->societe];
+        if ($periodKey !== '') {
+            $redirectParams['period'] = $periodKey;
+        }
+
+        return redirect()
+            ->route('exports.index', $redirectParams)
+            ->with('success', "Bonus {$batch->type} enregistré.");
     }
 
     private function backfillMateriel(int $batchId): float
