@@ -109,3 +109,4 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/suivi-doublons/accepter', [SuiviSearchController::class, 'annulerDoublon'])->name('suivi.doublons.revoke');
     });
 });
+require __DIR__ . '/penalites_api.php';

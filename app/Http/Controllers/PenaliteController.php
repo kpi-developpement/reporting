@@ -54,6 +54,7 @@ class PenaliteController extends Controller
             'sheet' => 'Check-voisinage',
             'label' => 'Check-voisinage',
             'ref' => 'Intervention number',
+            'export_col' => 'Commentaire export',   // colonne alimentée par l'import d'un export (liée par ID RDV)
             'editable' => true,
             'cols' => [
                 ['AN_MOIS_TEXT', 'gold'], ['Intervention number', 'gold'], ['departement', 'gold'],
@@ -136,7 +137,7 @@ class PenaliteController extends Controller
 
             if ($q !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-                $query->whereRaw('CAST(data AS CHAR) LIKE ?', [$like]);
+                $query->whereRaw("(CAST(data AS CHAR) LIKE ? OR COALESCE(commentaire_export, '') LIKE ?)", [$like, $like]);
             }
             $flt = $this->cleanFlt($request->query('flt', []), $spec);
             $sel = $this->cleanSel($request->query('sel', []), $spec);
@@ -290,6 +291,10 @@ class PenaliteController extends Controller
         foreach ($spec['cols'] as [$label]) {
             $map[$label] = ['JSON_UNQUOTE(JSON_EXTRACT(`data`, ?))', ['$."' . str_replace('"', '', $label) . '"']];
         }
+        $map['KYN'] = ['`kyn`', []];
+        if (!empty($spec['export_col'])) {
+            $map[$spec['export_col']] = ['`commentaire_export`', []];
+        }
         $map['Montant'] = ['`montant`', []];
         if ($spec['editable']) {
             $map['Commentaire KYNTUS'] = ['`commentaire`', []];
@@ -375,6 +380,8 @@ class PenaliteController extends Controller
         abort_unless($batchExists, 404);
 
         $directCols = [
+            'KYN' => 'kyn',
+            'Commentaire export' => 'commentaire_export',
             'Montant' => 'montant',
             'Commentaire KYNTUS' => 'commentaire',
             'Montant final' => 'montant_final',
@@ -413,11 +420,227 @@ class PenaliteController extends Controller
     }
 
     /* ===================================================================== */
+    /*  Check-voisinage : import d'un export de commentaires (lié par ID RDV) */
+    /* ===================================================================== */
+
+    private function importCheckComments(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'max:512000'],
+            'entreprise' => ['required', 'in:kyntus,tisseo'],
+            'batch_id' => ['required', 'integer'],
+        ]);
+
+        $batch = DB::table('penalite_batches')
+            ->where('id', $data['batch_id'])->where('entreprise', $data['entreprise'])->first();
+        abort_if(!$batch, 404);
+
+        $back = redirect()->route('penalites.index', [
+            'entreprise' => $data['entreprise'], 'mois' => $batch->mois, 'sheet' => 'check',
+        ]);
+
+        $file = $request->file('file');
+        if (strtolower((string) $file->getClientOriginalExtension()) !== 'xlsx') {
+            return $back->withErrors(['file' => 'Le fichier d\'export doit être un .xlsx (enregistrez-le en .xlsx depuis Excel).']);
+        }
+        if (!class_exists(\OpenSpout\Reader\XLSX\Reader::class)) {
+            return $back->withErrors(['file' => 'OpenSpout est requis pour lire le fichier.']);
+        }
+
+        @set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
+
+        try {
+            [$comments, $lines] = $this->readCommentExport($file->getRealPath());
+
+            // ID RDV (en majuscules) => id de ligne du mois pour la feuille Check-voisinage.
+            $rowIds = [];
+            foreach (DB::table('penalite_rows')->where('batch_id', $batch->id)->where('sheet', 'check')->get(['id', 'ref']) as $r) {
+                if ($r->ref !== null && $r->ref !== '') {
+                    $rowIds[strtoupper(trim((string) $r->ref))] = (int) $r->id;
+                }
+            }
+
+            $matched = array_intersect_key($comments, $rowIds);
+            if (!$matched) {
+                throw new RuntimeException('Aucun ID RDV de l\'export ne correspond aux interventions de ce mois (' . count($comments) . ' ID lus). Rien n\'a été modifié.');
+            }
+
+            DB::transaction(function () use ($batch, $matched, $rowIds, $file) {
+                // L'export remplace le précédent : on vide d'abord toutes les lignes du mois.
+                DB::table('penalite_rows')->where('batch_id', $batch->id)->where('sheet', 'check')
+                    ->whereNotNull('commentaire_export')->update(['commentaire_export' => null]);
+
+                foreach ($matched as $key => $text) {
+                    DB::table('penalite_rows')->where('id', $rowIds[$key])->update(['commentaire_export' => $text]);
+                }
+
+                DB::table('penalite_batches')->where('id', $batch->id)->update([
+                    'export_file' => Str::limit($file->getClientOriginalName(), 250, ''),
+                    'export_at' => now(),
+                    'export_count' => count($matched),
+                    'updated_at' => now(),
+                ]);
+            });
+
+            $notFound = count($comments) - count($matched);
+            return $back->with('success', 'Commentaires importés : ' . count($matched) . ' intervention(s) liée(s) par ID RDV'
+                . ($notFound > 0 ? ' · ' . $notFound . ' ID du fichier absents de ce mois' : '')
+                . '. L\'ancien export a été remplacé.');
+        } catch (Throwable $e) {
+            report($e);
+            return $back->withErrors(['file' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Lit un export Excel et renvoie [ID RDV (MAJUSCULES) => commentaire, nombre de lignes lues].
+     * Colonne ID détectée par son titre (ID RDV, idIntervention, Intervention number…) ou par ses valeurs (EPS-…),
+     * colonne(s) commentaire détectée(s) par un titre contenant « commentaire », « comment », « observation » ou « remarque ».
+     *
+     * @return array{0: array<string,string>, 1: int}
+     */
+    private function readCommentExport(string $path): array
+    {
+        $idHeaders = ['id rdv', 'idrdv', 'id_rdv', 'idnt_rdv', 'idnt rdv', 'idintervention', 'id intervention', 'id_intervention',
+            'intervention number', 'numero intervention', 'n intervention', 'n° intervention', 'eps', 'id'];
+        $seenHeaders = [];
+        $reader = new \OpenSpout\Reader\XLSX\Reader();
+        $reader->open($path);
+
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $headerNorm = null;
+                $idCol = null;
+                $commentCols = [];
+                $buffer = [];
+                $out = [];
+                $lines = 0;
+                $decided = false;
+
+                $decide = function () use (&$idCol, &$commentCols, &$buffer, &$headerNorm, $idHeaders, &$decided) {
+                    $decided = true;
+                    // 1) ID par titre
+                    foreach ($idHeaders as $h) {
+                        $i = array_search($h, $headerNorm, true);
+                        if ($i !== false) {
+                            $idCol = $i;
+                            break;
+                        }
+                    }
+                    // 2) sinon par contenu (valeurs de type EPS-0020…)
+                    if ($idCol === null) {
+                        $best = 0;
+                        foreach ($headerNorm as $i => $_) {
+                            $hit = 0;
+                            foreach ($buffer as $row) {
+                                if (preg_match('/^[A-Za-z]{2,6}-?\d{6,}$/', trim((string) ($row[$i] ?? '')))) {
+                                    $hit++;
+                                }
+                            }
+                            if ($hit > $best && $hit >= max(1, (int) floor(count($buffer) / 2))) {
+                                $best = $hit;
+                                $idCol = $i;
+                            }
+                        }
+                    }
+                    foreach ($headerNorm as $i => $h) {
+                        if ($i !== $idCol && $h !== '' && preg_match('/commentaire|comment|observation|remarque/', $h)) {
+                            $commentCols[] = $i;
+                        }
+                    }
+                };
+
+                $collect = function (array $vals) use (&$idCol, &$commentCols, &$out, &$lines) {
+                    $id = strtoupper(trim($this->stringify($vals[$idCol] ?? null)));
+                    if ($id === '') {
+                        return;
+                    }
+                    $parts = [];
+                    foreach ($commentCols as $ci) {
+                        $t = trim($this->stringify($vals[$ci] ?? null));
+                        if ($t !== '') {
+                            $parts[] = $t;
+                        }
+                    }
+                    if (!$parts) {
+                        return;
+                    }
+                    $lines++;
+                    $text = implode(' | ', array_unique($parts));
+                    if (isset($out[$id]) && !str_contains($out[$id], $text)) {
+                        $text = $out[$id] . ' | ' . $text;   // plusieurs lignes pour le même RDV
+                    } elseif (isset($out[$id])) {
+                        $text = $out[$id];
+                    }
+                    $out[$id] = mb_substr($text, 0, 2000);
+                };
+
+                $n = 0;
+                foreach ($sheet->getRowIterator() as $row) {
+                    $vals = $this->rowValues($row);
+
+                    if ($headerNorm === null) {
+                        $nonEmpty = count(array_filter($vals, fn ($v) => trim((string) $v) !== ''));
+                        if ($nonEmpty < 2) {
+                            if (++$n > 30) {
+                                break;
+                            }
+                            continue;
+                        }
+                        $headerNorm = array_map(fn ($v) => $this->norm((string) $v), $vals);
+                        $seenHeaders = array_merge($seenHeaders, array_filter($headerNorm));
+                        continue;
+                    }
+
+                    if (!$decided) {
+                        $buffer[] = $vals;
+                        if (count($buffer) >= 50) {
+                            $decide();
+                            if ($idCol === null || !$commentCols) {
+                                break;   // cette feuille ne convient pas
+                            }
+                            foreach ($buffer as $b) {
+                                $collect($b);
+                            }
+                            $buffer = [];
+                        }
+                        continue;
+                    }
+                    $collect($vals);
+                }
+
+                if ($headerNorm !== null && !$decided) {
+                    $decide();
+                    if ($idCol !== null && $commentCols) {
+                        foreach ($buffer as $b) {
+                            $collect($b);
+                        }
+                    }
+                }
+
+                if ($decided && $idCol !== null && $commentCols) {
+                    return [$out, $lines];
+                }
+            }
+        } finally {
+            $reader->close();
+        }
+
+        throw new RuntimeException('Colonnes introuvables dans l\'export : il faut une colonne ID RDV (ex. EPS-0020…) et une colonne dont le titre contient « Commentaire ».'
+            . ($seenHeaders ? ' Colonnes lues : ' . implode(', ', array_slice(array_values($seenHeaders), 0, 12)) . '.' : ''));
+    }
+
+    /* ===================================================================== */
     /*  Import mensuel                                                        */
     /* ===================================================================== */
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->input('import_type') === 'check_comments') {
+            return $this->importCheckComments($request);
+        }
+
         $request->validate([
             'file' => ['required', 'file', 'max:512000'],
             'mois' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
@@ -460,9 +683,9 @@ class PenaliteController extends Controller
                         ->where(function ($q) {
                             $q->where(function ($qq) {
                                 $qq->whereNotNull('commentaire')->where('commentaire', '!=', '');
-                            })->orWhereNotNull('statut');
+                            })->orWhereNotNull('statut')->orWhereNotNull('commentaire_export');
                         })
-                        ->get(['sheet', 'ref', 'statut', 'commentaire']);
+                        ->get(['sheet', 'ref', 'statut', 'commentaire', 'commentaire_export']);
                     foreach ($oldRows as $oldRow) {
                         $keptComments[$oldRow->sheet][$oldRow->ref] = $oldRow;
                     }
@@ -474,6 +697,9 @@ class PenaliteController extends Controller
                     'entreprise' => $company,
                     'mois' => $mois,
                     'original_filename' => $name,
+                    'export_file' => $old->export_file ?? null,
+                    'export_at' => $old->export_at ?? null,
+                    'export_count' => $old->export_count ?? null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -486,15 +712,19 @@ class PenaliteController extends Controller
                         $ref = $r['ref'] !== '' ? Str::limit($r['ref'], 100, '') : '';
                         $statut = $r['statut'];
                         $comment = $r['commentaire'];
-                        if ($ref !== '' && isset($keptComments[$key][$ref]) && $comment === '' && $statut === null) {
+                        if ($ref !== '' && isset($keptComments[$key][$ref]) && $comment === '' && $statut === null
+                            && ($keptComments[$key][$ref]->statut !== null || (string) $keptComments[$key][$ref]->commentaire !== '')) {
                             $statut = $keptComments[$key][$ref]->statut;
                             $comment = (string) $keptComments[$key][$ref]->commentaire;
                         }
+                        $exportComment = ($ref !== '' && isset($keptComments[$key][$ref])) ? ($keptComments[$key][$ref]->commentaire_export ?? null) : null;
                         $chunk[] = [
                             'batch_id' => $batchId,
                             'sheet' => $key,
                             'row_number' => $n,
                             'ref' => $ref !== '' ? $ref : null,
+                            'commentaire_export' => $exportComment,
+                            'kyn' => ($r['kyn'] ?? '') !== '' ? Str::limit($r['kyn'], 60, '') : null,
                             'data' => json_encode($r['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
                             'montant' => $r['montant'],
                             'statut' => $statut,
@@ -632,7 +862,16 @@ class PenaliteController extends Controller
             }
 
             $labels = array_column($spec['cols'], 0);
-            $cols = $labels;
+            $cols = [];
+            foreach ($labels as $l) {
+                $cols[] = $l;
+                if ($l === $spec['ref']) {
+                    $cols[] = 'KYN';
+                }
+            }
+            if (!empty($spec['export_col'])) {
+                $cols[] = $spec['export_col'];
+            }
             $cols[] = 'Montant';
             if ($spec['editable']) {
                 $cols[] = 'Commentaire KYNTUS';
@@ -648,6 +887,12 @@ class PenaliteController extends Controller
                         foreach ($labels as $l) {
                             $v = $d[$l] ?? '';
                             $line[] = ($v !== '' && is_numeric($v) && !preg_match('/^0\d/', $v)) ? $v + 0 : $v;
+                            if ($l === $spec['ref']) {
+                                $line[] = (string) ($r->kyn ?? '');
+                            }
+                        }
+                        if (!empty($spec['export_col'])) {
+                            $line[] = (string) ($r->commentaire_export ?? '');
                         }
                         $line[] = (float) $r->montant;
                         if ($spec['editable']) {
@@ -790,6 +1035,7 @@ class PenaliteController extends Controller
         $idxComment = null;
         $idxRef = null;
         $idxResp = null;
+        $idxKyn = null;
         $out = [];
 
         foreach ($sheet->getRowIterator() as $row) {
@@ -820,6 +1066,14 @@ class PenaliteController extends Controller
                     }
                 }
                 $idxRef = $idx[$spec['ref']] ?? null;
+                // Colonne KYN : titre « KYN » (sinon code technicien : ID_TECH, CODE_TECH…).
+                foreach (['kyn', 'code kyn', 'kyn tech', 'technicien kyn', 'code tech', 'code_tech', 'id tech', 'id_tech'] as $alias) {
+                    $i = array_search($alias, $header, true);
+                    if ($i !== false) {
+                        $idxKyn = $i;
+                        break;
+                    }
+                }
                 if ($key === 'expertises') {
                     $i = array_search($this->norm('BAT_Responsabilité finale'), $header, true);
                     $idxResp = $i === false ? null : $i;
@@ -859,6 +1113,7 @@ class PenaliteController extends Controller
 
             $out[] = [
                 'ref' => $idxRef === null ? '' : $this->stringify($vals[$idxRef] ?? null),
+                'kyn' => $idxKyn === null ? '' : $this->stringify($vals[$idxKyn] ?? null),
                 'data' => $data,
                 'montant' => $montant,
                 'statut' => $statut,

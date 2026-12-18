@@ -623,6 +623,22 @@
         }
         thead th:hover { background: linear-gradient(180deg, #eff5ff, #e4edfc); }
         thead th.hl-green { background: linear-gradient(180deg, #ecfdf5, #d1fae5); color: var(--green); border-bottom-color: #6ee7b7; }
+        thead th.hl-blue { background: linear-gradient(180deg, #eff6ff, #dbeafe); color: var(--blue); border-bottom-color: #93c5fd; }
+        td.kyn-c { font-family: 'JetBrains Mono', monospace; font-weight: 800; color: var(--purple); }
+        td.cm-exp { min-width: 220px; max-width: 420px; color: var(--ink-700); background: #f5f9ff !important; }
+        .exp-strip {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            padding: 12px 18px; background: linear-gradient(180deg, #f5f9ff, #eef5ff);
+            border-bottom: 1.5px solid var(--blue-100);
+        }
+        .exp-strip strong { font-size: 12.5px; color: var(--navy); display: inline-flex; align-items: center; gap: 8px; }
+        .exp-strip strong i { color: var(--blue); }
+        .exp-strip input[type=file] {
+            height: 36px; border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 4px 10px;
+            background: #fff; font: 700 12px 'Plus Jakarta Sans', sans-serif; color: var(--ink-700);
+        }
+        .exp-strip .info { font-size: 11.5px; font-weight: 600; color: var(--ink-500); }
+        .exp-strip .info b { color: var(--green); font-family: 'JetBrains Mono', monospace; }
         thead th.hl-amber { background: linear-gradient(180deg, #fffbeb, #fef3c7); color: var(--amber); border-bottom-color: #fcd34d; }
 
         tbody tr {
@@ -951,6 +967,28 @@
                 @endforeach
             </nav>
 
+            @if(!empty($spec['export_col']) && $isAdmin)
+                {{-- Import d'un export de commentaires, lié par ID RDV (remplace l'import précédent) --}}
+                <form class="exp-strip" method="POST" action="{{ route('penalites.store') }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="hidden" name="import_type" value="check_comments">
+                    <input type="hidden" name="entreprise" value="{{ $entreprise }}">
+                    <input type="hidden" name="batch_id" value="{{ $batch->id }}">
+                    <strong><i class="fa-solid fa-comments"></i> Commentaires depuis un export</strong>
+                    <input type="file" name="file" accept=".xlsx" required>
+                    <button class="btn-navy" type="submit" style="height:36px;font-size:12.5px;"><i class="fa-solid fa-file-import"></i> {{ ($batch->export_file ?? null) ? 'Remplacer l\'export' : 'Importer l\'export' }}</button>
+                    <span class="info">
+                        @if($batch->export_file ?? null)
+                            Dernier export : <b>{{ $batch->export_file }}</b> · <b>{{ $batch->export_count }}</b> ligne(s) liée(s) · {{ \Illuminate\Support\Carbon::parse($batch->export_at)->format('d/m/Y H:i') }}
+                        @else
+                            Lié par <b>ID RDV</b> à « Intervention number » · une nouvelle importation remplace la précédente.
+                        @endif
+                    </span>
+                </form>
+            @elseif(!empty($spec['export_col']) && ($batch->export_file ?? null))
+                <div class="exp-strip"><span class="info">Dernier export de commentaires : <b>{{ $batch->export_file }}</b> · <b>{{ $batch->export_count }}</b> ligne(s) liée(s)</span></div>
+            @endif
+
             {{-- Search & Columns Toolbar --}}
             <form class="search-bar" method="GET" action="{{ route('penalites.index') }}">
                 <input type="hidden" name="entreprise" value="{{ $entreprise }}">
@@ -1004,14 +1042,19 @@
                     <table>
                         <thead>
                         @php
-                            $allCols = array_map(fn ($c) => $c[0], $spec['cols']);
+                            $allCols = [];
+                            foreach ($spec['cols'] as $c) {
+                                $allCols[] = $c[0];
+                                if ($c[0] === $spec['ref']) { $allCols[] = 'KYN'; }
+                            }
+                            if (!empty($spec['export_col'])) { $allCols[] = $spec['export_col']; }
                             $allCols[] = 'Montant';
                             if ($spec['editable']) { $allCols[] = 'Commentaire KYNTUS'; $allCols[] = 'Montant final'; }
                         @endphp
                         <tr>
                             <th>#</th>
                             @foreach($allCols as $cn)
-                                <th data-col="{{ $cn }}" class="{{ $cn === 'Montant' ? 'hl-green' : (in_array($cn, ['Commentaire KYNTUS', 'Montant final'], true) ? 'hl-amber' : '') }}">
+                                <th data-col="{{ $cn }}" class="{{ $cn === 'Montant' ? 'hl-green' : (in_array($cn, ['Commentaire KYNTUS', 'Montant final'], true) ? 'hl-amber' : (($spec['export_col'] ?? '') === $cn ? 'hl-blue' : '')) }}">
                                     <span class="th-t">{{ $cn }}</span><button type="button" class="th-btn th-f {{ in_array($cn, $activeCols, true) ? 'on' : '' }}" title="Filtrer cette colonne"><i class="fa-solid fa-filter"></i></button><button type="button" class="th-btn th-h" title="Masquer cette colonne"><i class="fa-solid fa-eye-slash"></i></button>
                                 </th>
                             @endforeach
@@ -1030,7 +1073,13 @@
                                 @foreach($spec['cols'] as [$label, $tone])
                                     @php $cv = trim(strip_tags(preg_replace('/<br\s*\/?>/i', ' · ', (string) ($r->d[$label] ?? '')))); $cv = preg_replace('/^[\s·]+|[\s·]+$/u', '', $cv); @endphp
                                     <td @if($cv === '?') class="q" @endif title="{{ $cv }}">{{ $cv }}</td>
+                                    @if($label === $spec['ref'])
+                                        <td class="kyn-c">{{ $r->kyn ?? '' }}</td>
+                                    @endif
                                 @endforeach
+                                @if(!empty($spec['export_col']))
+                                    <td class="cm-exp" title="{{ $r->commentaire_export }}">{{ $r->commentaire_export }}</td>
+                                @endif
                                 <td class="num-main">{{ $fmt($r->montant) }} €</td>
                                 @if($spec['editable'])
                                     <td>
