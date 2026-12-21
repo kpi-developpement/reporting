@@ -676,10 +676,6 @@
             color: #fff;
         }
 
-        tbody tr {
-            content-visibility: auto;
-            contain-intrinsic-size: 38px;
-        }
         tbody td {
             padding: 9px 14px;
             border-bottom: 1px solid #eef2f9;
@@ -1187,12 +1183,29 @@
                     </tr>
                 </thead>
                 <tbody>
+                    @php
+                        // Rendu progressif : 150 premières lignes tout de suite, le reste par paquets au défilement.
+                        $montantColName = (string) ($activeBatch->montant_column ?? '');
+                        $firstChunk = 150;
+                        $chunkSize = 250;
+                        $lazy = count($rows) > $firstChunk;
+                    @endphp
                     @forelse($rows as $r)
+                        @if($lazy)
+                            @if($loop->index === $firstChunk)
+                                <template class="row-chunk">
+                            @elseif($loop->index > $firstChunk && (($loop->index - $firstChunk) % $chunkSize) === 0)
+                                </template><template class="row-chunk">
+                            @endif
+                        @endif
                         <tr>
                             @foreach($headers as $h)
-                                <td class="{{ $activeBatch->montant_column === $h ? 'num-main' : '' }}">{{ $r->parsed[$h] ?? '' }}</td>
+                                <td @if($h === $montantColName) class="num-main" @endif>{{ $r->parsed[$h] ?? '' }}</td>
                             @endforeach
                         </tr>
+                        @if($lazy && $loop->last)
+                            </template>
+                        @endif
                     @empty
                         <tr>
                             <td colspan="{{ count($headers) }}" style="text-align:center;padding:30px;color:var(--ink-500);">
@@ -1581,6 +1594,26 @@
     document.addEventListener('click', function (e) {
         if (!pop.contains(e.target) && !e.target.closest('.th-flt')) pop.classList.remove('show');
     });
+})();
+
+// Chargement progressif des lignes du tableau (5000 lignes fluides)
+(function () {
+    var card = document.querySelector('.tbl-card');
+    if (!card) return;
+    var chunks = Array.prototype.slice.call(card.querySelectorAll('template.row-chunk'));
+    var tbody = card.querySelector('tbody');
+    if (!chunks.length || !tbody) return;
+    var next = 0;
+    function loadMore() {
+        while (next < chunks.length && card.scrollHeight - card.scrollTop - card.clientHeight < 800) {
+            var tpl = chunks[next++];
+            tbody.appendChild(tpl.content);
+            tpl.parentNode && tpl.parentNode.removeChild(tpl);
+        }
+    }
+    card.addEventListener('scroll', loadMore, { passive: true });
+    window.addEventListener('resize', loadMore);
+    loadMore();
 })();
 
 // Modals Import & Colonne montant

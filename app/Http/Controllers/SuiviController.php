@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ExportBatch;
 use App\Models\SuiviMensuel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,6 +21,24 @@ class SuiviController extends Controller
         1 => 'Janvier', 2 => 'Février', 3 => 'Mars', 4 => 'Avril',
         5 => 'Mai', 6 => 'Juin', 7 => 'Juillet', 8 => 'Août',
         9 => 'Septembre', 10 => 'Octobre', 11 => 'Novembre', 12 => 'Décembre',
+    ];
+
+    private const DATA_COLS = [
+        'mt_attachement',
+        'montant_facture',
+        'delta_vf',
+        'delta_lie',
+        'delta_wsf',
+        'cq',
+        'pct_validation',
+        'mt90_compta',
+        'ref_facture_90',
+        'mt_delta_facture',
+        'ref_facture_delta',
+        'mt_delta_wsf_facture',
+        'ref_facture_delta_wsf',
+        'numero_commande',
+        'numero_commande_wsf',
     ];
 
     private function typesFor(string $societe): array
@@ -49,17 +68,14 @@ class SuiviController extends Controller
         return $u;
     }
 
-    private function defaultSociete($u): string
+    private function allowedSocietes($u): array
     {
-        if ((($u->role ?? '') === 'admin') or ($u->can_kyntus ?? false)) {
-            return 'kyntus';
-        }
+        $isAdmin = (($u->role ?? '') === 'admin');
 
-        if ($u->can_tesseo ?? false) {
-            return 'tesseo';
-        }
-
-        abort(403, 'Aucune société autorisée pour votre compte.');
+        return [
+            'kyntus' => $isAdmin || (bool) ($u->can_kyntus ?? false),
+            'tesseo' => $isAdmin || (bool) ($u->can_tesseo ?? false),
+        ];
     }
 
     private function checkSociete(string $societe): string
@@ -95,7 +111,7 @@ class SuiviController extends Controller
 
     private function isNumericValue($value): bool
     {
-        if (($value === null) or (trim((string) $value) === '')) {
+        if (($value === null) || (trim((string) $value) === '')) {
             return false;
         }
 
@@ -141,8 +157,109 @@ class SuiviController extends Controller
         $dv = $row->delta_vf;
 
         return ($mf !== null && $dv !== null)
-            or (strcasecmp(trim((string) $mf), 'clos') === 0)
-            or (strcasecmp(trim((string) $dv), 'clos') === 0);
+            || (strcasecmp(trim((string) $mf), 'clos') === 0)
+            || (strcasecmp(trim((string) $dv), 'clos') === 0);
+    }
+
+    /**
+     * Statistiques pour la page suivi/choix-entreprise.blade.php.
+     */
+    private function buildChoixStats(int $currentYear): array
+    {
+        $empty = [
+            'months_count'      => 0,
+            'year_months_count' => 0,
+            'rows_count'        => 0,
+            'year_rows_count'   => 0,
+            'year_months'       => array_fill(1, 12, 0),
+            'display_year'      => $currentYear,
+            'last_at'           => null,
+        ];
+
+        $stats = [
+            'kyntus' => $empty,
+            'tesseo' => $empty,
+        ];
+
+        $rows = SuiviMensuel::whereIn(DB::raw('LOWER(TRIM(societe))'), ['kyntus', 'tesseo', 'tisseo'])->get();
+
+        $seenAll = ['kyntus' => [], 'tesseo' => []];
+        $byYM    = ['kyntus' => [], 'tesseo' => []];
+
+        foreach ($rows as $row) {
+            $rawSoc = strtolower(trim((string) ($row->societe ?? '')));
+            if ($rawSoc === 'kyntus') {
+                $key = 'kyntus';
+            } elseif ($rawSoc === 'tesseo' || $rawSoc === 'tisseo') {
+                $key = 'tesseo';
+            } else {
+                continue;
+            }
+
+            $type = strtoupper(trim((string) ($row->type ?? '')));
+            if (!in_array($type, $this->typesFor($key), true)) {
+                continue;
+            }
+
+            $hasData = false;
+            foreach (self::DATA_COLS as $col) {
+                $val = $row->{$col} ?? null;
+                if ($val !== null && trim((string) $val) !== '') {
+                    $hasData = true;
+                    break;
+                }
+            }
+            if (!$hasData) {
+                continue;
+            }
+
+            $y = (int) ($row->annee ?? 0);
+            $m = (int) ($row->mois ?? 0);
+            if ($y <= 0 || $m < 1 || $m > 12) {
+                continue;
+            }
+
+            $stats[$key]['rows_count']++;
+            $seenAll[$key][sprintf('%04d-%02d', $y, $m)] = true;
+            $byYM[$key][$y][$m] = ($byYM[$key][$y][$m] ?? 0) + 1;
+
+            $rawDate = $row->updated_at ?? $row->created_at ?? null;
+            if ($rawDate) {
+                $dt = $rawDate instanceof Carbon ? $rawDate : Carbon::parse($rawDate);
+                if (!$stats[$key]['last_at'] || $dt->gt($stats[$key]['last_at'])) {
+                    $stats[$key]['last_at'] = $dt;
+                }
+            }
+        }
+
+        foreach (self::SOCIETES as $key) {
+            $stats[$key]['months_count'] = count($seenAll[$key]);
+
+            if (!empty($byYM[$key][$currentYear])) {
+                $dispY = $currentYear;
+            } elseif (!empty($byYM[$key])) {
+                $ys = array_keys($byYM[$key]);
+                rsort($ys);
+                $dispY = (int) $ys[0];
+            } else {
+                $dispY = $currentYear;
+            }
+
+            $stats[$key]['display_year'] = $dispY;
+
+            $ym = array_fill(1, 12, 0);
+            if (!empty($byYM[$key][$dispY])) {
+                foreach ($byYM[$key][$dispY] as $mm => $cnt) {
+                    $ym[$mm] = (int) $cnt;
+                }
+            }
+
+            $stats[$key]['year_months'] = $ym;
+            $stats[$key]['year_months_count'] = count(array_filter($ym, fn ($v) => $v > 0));
+            $stats[$key]['year_rows_count'] = array_sum($ym);
+        }
+
+        return $stats;
     }
 
     /**
@@ -222,7 +339,7 @@ class SuiviController extends Controller
                     }
 
                     $mtFac = $v['mt_facture'] ?? null;
-                    if (($mtFac === null) or ($mtFac === '')) {
+                    if (($mtFac === null) || ($mtFac === '')) {
                         continue;
                     }
 
@@ -300,16 +417,34 @@ class SuiviController extends Controller
     }
 
     /**
-     * Affichage principal du suivi mensuel.
+     * Affichage principal : page de choix (suivi.choix-entreprise) ou tableau (suivi.index).
      */
     public function index(Request $request)
     {
         $u = $this->requireUser();
+        $allowed = $this->allowedSocietes($u);
+        abort_unless($allowed['kyntus'] || $allowed['tesseo'], 403, 'Aucune société autorisée pour votre compte.');
 
-        $requestedSoc = (string) $request->query('societe', '');
-        $societe = $requestedSoc !== ''
-            ? $this->checkSociete($requestedSoc)
-            : $this->defaultSociete($u);
+        $currentYear = (int) date('Y');
+        $annee = (int) $request->query('annee', $currentYear);
+        if (($annee < 2000) || ($annee > 2100)) {
+            $annee = $currentYear;
+        }
+
+        $requestedSoc = trim((string) $request->query('societe', ''));
+
+        if ($requestedSoc === '') {
+            if ($allowed['kyntus'] && $allowed['tesseo']) {
+                return view('suivi.choix-entreprise', [
+                    'annee' => $annee,
+                    'stats' => $this->buildChoixStats($annee),
+                ]);
+            }
+
+            $societe = $allowed['kyntus'] ? 'kyntus' : 'tesseo';
+        } else {
+            $societe = $this->checkSociete($requestedSoc);
+        }
 
         $types = $this->typesFor($societe);
         $b2bTypes = array_values(array_intersect($types, self::B2B_TYPES));
@@ -321,7 +456,6 @@ class SuiviController extends Controller
 
         $isB2b = in_array($activeType, $b2bTypes, true);
 
-        $currentYear = (int) date('Y');
         $dbYears = SuiviMensuel::whereIn(DB::raw('LOWER(TRIM(societe))'), $this->societeDbValues($societe))
             ->distinct()
             ->pluck('annee')
@@ -334,10 +468,6 @@ class SuiviController extends Controller
         )));
         sort($years);
 
-        $annee = (int) $request->query('annee', $currentYear);
-        if (($annee < 2000) or ($annee > 2100)) {
-            $annee = $currentYear;
-        }
         if (!in_array($annee, $years, true)) {
             $years[] = $annee;
             sort($years);
@@ -348,7 +478,7 @@ class SuiviController extends Controller
             ->whereIn(DB::raw('UPPER(TRIM(type))'), $types)
             ->get()
             ->groupBy(fn ($item) => strtoupper(trim((string) $item->type)))
-            ->map(fn (Collection $items) => $items->keyBy('mois'));
+            ->map(fn (Collection $items) => $items->keyBy(fn ($item) => (int) $item->mois));
 
         $faeByMonth = $isB2b
             ? []
@@ -356,7 +486,7 @@ class SuiviController extends Controller
 
         $canEdit = (($u->role ?? '') === 'admin');
 
-        return view('suivi', [
+        return view('suivi.index', [
             'societe'    => $societe,
             'annee'      => $annee,
             'years'      => $years,
@@ -368,6 +498,63 @@ class SuiviController extends Controller
             'faeByMonth' => $faeByMonth,
             'canEdit'    => $canEdit,
             'ouinon'     => self::OUINON,
+        ]);
+    }
+
+    /**
+     * Synthèse VF isolée par société (suivi.synthese).
+     */
+    public function synthese(Request $request)
+    {
+        $u = $this->requireUser();
+        $allowed = $this->allowedSocietes($u);
+        abort_unless($allowed['kyntus'] || $allowed['tesseo'], 403, 'Aucune société autorisée pour votre compte.');
+
+        $requestedSoc = trim((string) $request->query('societe', ''));
+
+        if ($requestedSoc === '') {
+            if ($allowed['kyntus'] && $allowed['tesseo']) {
+                return redirect()->route('suivi.index');
+            }
+
+            $societe = $allowed['kyntus'] ? 'kyntus' : 'tesseo';
+        } else {
+            $societe = $this->checkSociete($requestedSoc);
+        }
+
+        $types = $this->typesFor($societe);
+        $activeType = strtoupper(trim((string) $request->query('type', $types[0] ?? 'RACC')));
+        if (!in_array($activeType, $types, true)) {
+            $activeType = $types[0] ?? 'RACC';
+        }
+
+        $currentYear = (int) date('Y');
+        $annee = (int) $request->query('annee', $currentYear);
+        if (($annee < 2000) || ($annee > 2100)) {
+            $annee = $currentYear;
+        }
+
+        $dbYears = SuiviMensuel::whereIn(DB::raw('LOWER(TRIM(societe))'), $this->societeDbValues($societe))
+            ->distinct()
+            ->pluck('annee')
+            ->map(fn ($y) => (int) $y)
+            ->all();
+
+        $years = array_values(array_unique(array_merge(
+            range($currentYear - 2, $currentYear + 2),
+            $dbYears,
+            [$annee]
+        )));
+        sort($years);
+
+        return view('suivi.synthese', [
+            'societe'    => $societe,
+            'annee'      => $annee,
+            'years'      => $years,
+            'types'      => $types,
+            'type'       => $activeType,
+            'activeType' => $activeType,
+            'canEdit'    => (($u->role ?? '') === 'admin'),
         ]);
     }
 
@@ -454,8 +641,8 @@ class SuiviController extends Controller
 
                     if ($hasFaeColumn) {
                         $isClos = ($payload['montant_facture'] !== null && $payload['delta_vf'] !== null)
-                            or (strcasecmp((string) $payload['montant_facture'], 'clos') === 0)
-                            or (strcasecmp((string) $payload['delta_vf'], 'clos') === 0);
+                            || (strcasecmp((string) $payload['montant_facture'], 'clos') === 0)
+                            || (strcasecmp((string) $payload['delta_vf'], 'clos') === 0);
 
                         $payload['fae'] = $isClos ? 0.0 : ($exportFae[$mois] ?? null);
                     }
@@ -558,22 +745,22 @@ class SuiviController extends Controller
                     ['col' => 'numero_commande_wsf',   'label' => 'N° commande WSF',         'val' => (string) ($r->numero_commande_wsf ?? '')],
                 ]
                 : [
-                    ['col' => 'mt_attachement',    'label' => 'MT Attachement',    'val' => $formatMoney($r->mt_attachement)],
-                    ['col' => 'montant_facture',   'label' => 'Montant facturé',   'val' => $formatMoney($r->montant_facture)],
-                    ['col' => 'delta_vf',          'label' => 'DELTA VF',          'val' => $formatMoney($r->delta_vf)],
-                    ['col' => 'cq',                'label' => 'CQ',                'val' => (string) ($r->cq ?? '')],
-                    ['col' => 'pct_validation',    'label' => '% validation',      'val' => (string) ($r->pct_validation ?? '')],
-                    ['col' => 'mt90_compta',       'label' => 'MT 90 % compta',    'val' => (string) ($r->mt90_compta ?? '')],
-                    ['col' => 'ref_facture_90',    'label' => 'Réf. facture 90 %', 'val' => (string) ($r->ref_facture_90 ?? '')],
-                    ['col' => 'mt_delta_facture',  'label' => 'MT delta facturé',  'val' => (string) ($r->mt_delta_facture ?? '')],
-                    ['col' => 'ref_facture_delta', 'label' => 'Réf. facture delta','val' => (string) ($r->ref_facture_delta ?? '')],
-                    ['col' => 'numero_commande',   'label' => 'N° commande',       'val' => (string) ($r->numero_commande ?? '')],
+                    ['col' => 'mt_attachement',    'label' => 'MT Attachement',     'val' => $formatMoney($r->mt_attachement)],
+                    ['col' => 'montant_facture',   'label' => 'Montant facturé',    'val' => $formatMoney($r->montant_facture)],
+                    ['col' => 'delta_vf',          'label' => 'DELTA VF',           'val' => $formatMoney($r->delta_vf)],
+                    ['col' => 'cq',                'label' => 'CQ',                 'val' => (string) ($r->cq ?? '')],
+                    ['col' => 'pct_validation',    'label' => '% validation',       'val' => (string) ($r->pct_validation ?? '')],
+                    ['col' => 'mt90_compta',       'label' => 'MT 90 % compta',     'val' => (string) ($r->mt90_compta ?? '')],
+                    ['col' => 'ref_facture_90',    'label' => 'Réf. facture 90 %',  'val' => (string) ($r->ref_facture_90 ?? '')],
+                    ['col' => 'mt_delta_facture',  'label' => 'MT delta facturé',   'val' => (string) ($r->mt_delta_facture ?? '')],
+                    ['col' => 'ref_facture_delta', 'label' => 'Réf. facture delta', 'val' => (string) ($r->ref_facture_delta ?? '')],
+                    ['col' => 'numero_commande',   'label' => 'N° commande',        'val' => (string) ($r->numero_commande ?? '')],
                 ];
 
-            if ($isB2b && ($this->isNumericValue($r->delta_lie) or $this->isNumericValue($r->delta_wsf))) {
+            if ($isB2b && ($this->isNumericValue($r->delta_lie) || $this->isNumericValue($r->delta_wsf))) {
                 $mv = round($this->toFloat($r->delta_lie) + $this->toFloat($r->delta_wsf), 2);
                 $candidates[] = ['col' => '', 'label' => 'MT validé VF', 'val' => number_format($mv, 2, ',', ' ')];
-            } elseif (!$isB2b && ($this->isNumericValue($r->montant_facture) or $this->isNumericValue($r->delta_vf))) {
+            } elseif (!$isB2b && ($this->isNumericValue($r->montant_facture) || $this->isNumericValue($r->delta_vf))) {
                 $mv = round($this->toFloat($r->montant_facture) + $this->toFloat($r->delta_vf), 2);
                 $candidates[] = ['col' => '', 'label' => 'MT validé VF', 'val' => number_format($mv, 2, ',', ' ')];
             }

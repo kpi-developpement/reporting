@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Suivi mensuel - Reporting / Dashboard</title>
+    <title>Suivi mensuel · {{ ($societe ?? 'kyntus') === 'tesseo' ? 'Tisseo' : 'Kyntus' }}</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@700;800&display=swap');
 
@@ -28,6 +28,14 @@
             --slate-soft: #e9eff7;
         }
 
+        /* Thème dédié TISSEO pour ne jamais confondre avec KYNTUS */
+        body.soc-tesseo {
+            --navy: #064e3b;
+            --blue: #0d9488;
+            --blue-50: #e6fbf6;
+            --blue-100: #99f6e4;
+        }
+
         * { box-sizing: border-box; }
 
         html, body {
@@ -50,6 +58,15 @@
                 radial-gradient(900px 550px at 98% 100%, rgba(13, 148, 136, 0.12), transparent 60%),
                 linear-gradient(rgba(26, 71, 214, 0.04) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(26, 71, 214, 0.04) 1px, transparent 1px);
+            background-size: auto, auto, 44px 44px, 44px 44px;
+        }
+
+        body.soc-tesseo .bg {
+            background:
+                radial-gradient(1000px 550px at 5% -5%, rgba(13, 148, 136, 0.16), transparent 60%),
+                radial-gradient(900px 550px at 98% 100%, rgba(6, 95, 70, 0.12), transparent 60%),
+                linear-gradient(rgba(13, 148, 136, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(13, 148, 136, 0.045) 1px, transparent 1px);
             background-size: auto, auto, 44px 44px, 44px 44px;
         }
 
@@ -130,7 +147,7 @@
         .seg a.on {
             background: linear-gradient(135deg, var(--navy), var(--blue));
             color: #fff;
-            box-shadow: 0 6px 14px -6px rgba(26, 71, 214, 0.75);
+            box-shadow: 0 6px 14px -6px rgba(26, 71, 214, 0.65);
         }
 
         .seg.b2b a.on {
@@ -139,6 +156,20 @@
         }
 
         .seg .sp { width: 1px; align-self: stretch; background: var(--line-strong); margin: 4px 3px; }
+
+        .seg a.btn-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 14px;
+            border-radius: 9px;
+            text-decoration: none;
+            font: 800 12.5px 'Plus Jakarta Sans', sans-serif;
+            background: #f1f5fc;
+            color: var(--ink-700);
+            transition: 0.18s;
+        }
+        .seg a.btn-switch:hover { background: var(--blue-50); color: var(--blue); }
 
         .seg a.btn-synth {
             display: inline-flex;
@@ -289,7 +320,8 @@
             border-bottom: 1.5px solid var(--line);
         }
 
-        .gA { background: #e3edff !important; color: var(--blue) !important; }
+        .gA { background: #e3edff !important; color: #1a47d6 !important; }
+        body.soc-tesseo .gA { background: #ccfbf1 !important; color: #0f766e !important; }
         .gB { background: #dcfce7 !important; color: var(--green) !important; }
         .gC { background: #fef3c7 !important; color: var(--amber) !important; }
         .gD { background: #e6ecf5 !important; color: var(--ink-900) !important; }
@@ -308,7 +340,9 @@
         }
 
         tbody tr:hover td { background: #f4f8ff; }
+        body.soc-tesseo tbody tr:hover td { background: #f0fdfa; }
         tbody tr:focus-within td { background: #ebf3ff; }
+        body.soc-tesseo tbody tr:focus-within td { background: #e6fbf6; }
         tbody tr:focus-within td.mois { box-shadow: inset 4px 0 0 var(--blue); }
         tr.qs td { border-top: 2px solid var(--line-strong); }
 
@@ -389,7 +423,7 @@
 
         input.f.m { min-width: 0; padding: 0 7px; text-align: right; font-variant-numeric: tabular-nums; }
         input.f::placeholder { color: #9eb0cf; font-weight: 700; }
-        input.f:hover, select.f:hover { border-color: #7da4eb; }
+        input.f:hover, select.f:hover { border-color: var(--blue); }
         input.f:focus, select.f:focus {
             outline: none;
             border-color: var(--blue);
@@ -412,7 +446,7 @@
         input.f[readonly]:hover, select.f[disabled]:hover { border-color: var(--line-strong); }
 
         select.f { cursor: pointer; font-weight: 800; }
-        select.f[data-v="En cours"] { color: var(--blue); background: var(--blue-50); border-color: #93c5fd; }
+        select.f[data-v="En cours"] { color: var(--blue); background: var(--blue-50); border-color: var(--blue-100); }
         select.f[data-v="Clos"] { color: var(--green); background: var(--green-soft); border-color: #6ee7b7; }
         select.f[data-v="En attente"] { color: var(--amber); background: var(--amber-soft); border-color: #fcd34d; }
         select.f[data-v="OUI"] { color: var(--green); background: var(--green-soft); border-color: #6ee7b7; }
@@ -439,7 +473,7 @@
             color: var(--ink-400);
         }
         .badge[data-v="Clos"] { color: var(--green); background: var(--green-soft); border: 1px solid #6ee7b7; }
-        .badge[data-v="En cours"] { color: var(--blue); background: var(--blue-50); border: 1px solid #93c5fd; }
+        .badge[data-v="En cours"] { color: var(--blue); background: var(--blue-50); border: 1px solid var(--blue-100); }
 
         tfoot td, tfoot td.mois {
             position: static;
@@ -496,7 +530,7 @@
             color: #fff;
             font: 800 13.5px 'Plus Jakarta Sans', sans-serif;
             background: linear-gradient(135deg, var(--navy), var(--blue));
-            box-shadow: 0 10px 20px -8px rgba(26, 71, 214, 0.75);
+            box-shadow: 0 10px 20px -8px rgba(26, 71, 214, 0.65);
             transition: 0.2s;
         }
 
@@ -524,7 +558,7 @@
         .sx-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
         .sx-head h3 { margin: 0; font-size: 17px; font-weight: 800; flex: 1; }
         .sx-soc { padding: 4px 12px; border-radius: 999px; font: 800 11px 'JetBrains Mono', monospace; letter-spacing: 1px;
-            text-transform: uppercase; background: var(--blue-50); color: var(--blue); border: 1.5px solid var(--blue-100); }
+            text-transform: uppercase; background: #ebf2ff; color: #1a47d6; border: 1.5px solid #d6e4ff; }
         .sx-soc.tesseo { background: #e6fbf6; color: #0d9488; border-color: #99e6d8; }
         .sx-x { border: 0; background: var(--slate-soft); width: 32px; height: 32px; border-radius: 10px; cursor: pointer; color: var(--ink-700); font-size: 15px; }
         .sx-inp { display: flex; align-items: center; gap: 10px; margin: 0 18px 12px; padding: 0 14px; height: 48px;
@@ -537,7 +571,7 @@
         .sx-sum { margin: 2px 2px 10px; font-size: 12.5px; color: var(--ink-500); }
         .sx-res { display: block; text-decoration: none; color: inherit; margin-bottom: 9px; padding: 12px 14px;
             border: 1.5px solid var(--line); border-radius: 13px; background: #fff; transition: 0.15s; }
-        .sx-res:hover { border-color: #7da4eb; background: #f4f8ff; transform: translateX(2px); }
+        .sx-res:hover { border-color: var(--blue); background: var(--blue-50); transform: translateX(2px); }
         .sx-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 7px; }
         .sx-tag { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--blue-50); color: var(--blue); border: 1px solid var(--blue-100); }
         .sx-tag.b2b { background: #e6fbf6; color: #0d9488; border-color: #99e6d8; }
@@ -582,7 +616,6 @@
         .dup-chip:hover b { color: #fff; }
         .dup-chip b { font-family: 'JetBrains Mono', monospace; color: var(--rose); }
 
-        /* Doublons : bouton « Accepter » + ligne des doublons acceptés */
         .dup-grp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .dup-accept {
             border: 1.5px solid #6ee7b7;
@@ -751,10 +784,7 @@
             transition: background .15s;
         }
         .et-hist .it:hover { background: #f6f9ff; }
-        .et-hist .it .bullet {
-            width: 8px; height: 8px; border-radius: 50%;
-            background: var(--blue); flex: 0 0 auto;
-        }
+        .et-hist .it .bullet { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); flex: 0 0 auto; }
         .et-hist .it b { color: var(--ink-900); min-width: 120px; }
         .et-hist .it span { color: var(--ink-400); }
         .et-hist .it .by { margin-left: auto; color: var(--ink-400); font-size: 11.5px; }
@@ -799,7 +829,7 @@
         }
     </style>
 </head>
-<body>
+<body class="{{ ($societe ?? 'kyntus') === 'tesseo' ? 'soc-tesseo' : 'soc-kyntus' }}">
 @php
     $clean = fn ($v) => str_replace([' ', "\xc2\xa0", "\xe2\x80\xaf", '€'], '', (string) $v);
     $isNum = fn ($v) => $v !== null && $v !== '' && is_numeric(str_replace(',', '.', $clean($v)));
@@ -817,8 +847,8 @@
         return $isNum($v) ? number_format($toNum($v), 2, ',', ' ') : (string) $v;
     };
     $u   = auth()->user();
-    $okK = (($u->role ?? '') === 'admin' or ($u->can_kyntus ?? false));
-    $okT = (($u->role ?? '') === 'admin' or ($u->can_tesseo ?? false));
+    $okK = (($u->role ?? '') === 'admin' || ($u->can_kyntus ?? false));
+    $okT = (($u->role ?? '') === 'admin' || ($u->can_tesseo ?? false));
 
     $moisNoms   = [1=>'Janvier',2=>'Février',3=>'Mars',4=>'Avril',5=>'Mai',6=>'Juin',7=>'Juillet',8=>'Août',9=>'Septembre',10=>'Octobre',11=>'Novembre',12=>'Décembre'];
     $savedType  = $saved->get($activeType);
@@ -902,21 +932,23 @@
 <div class="wrap">
     <div class="head">
         <div>
-            <span class="kicker"><i class="fa-solid fa-table-list"></i> Suivi mensuel</span>
+            <span class="kicker">
+                <i class="fa-solid {{ $societe === 'tesseo' ? 'fa-city' : 'fa-building' }}"></i>
+                Suivi mensuel · {{ $socLabel }}
+            </span>
             <h1>{{ $socLabel }} <span>· {{ $activeType }}</span> · {{ $annee }}</h1>
-            <p>Attachement, facturation et validation mois par mois.</p>
+            <p>Espace strictement dédié à {{ $socLabel }} — attachement, facturation et validation mois par mois.</p>
         </div>
 
         <div class="tools">
             <div class="seg">
-                @if($okK)
-                    <a class="{{ $societe === 'kyntus' ? 'on' : '' }}" href="{{ route('suivi.index', ['societe' => 'kyntus', 'annee' => $annee, 'type' => $activeType]) }}"><i class="fa-solid fa-building"></i> Kyntus</a>
+                @if($okK && $okT)
+                    <a class="btn-switch" href="{{ route('suivi.index') }}" title="Retour au choix de l'entreprise">
+                        <i class="fa-solid fa-arrow-left"></i> Changer d'entreprise
+                    </a>
+                    <span class="sp"></span>
                 @endif
-                @if($okT)
-                    <a class="{{ $societe === 'tesseo' ? 'on' : '' }}" href="{{ route('suivi.index', ['societe' => 'tesseo', 'annee' => $annee, 'type' => $activeType]) }}"><i class="fa-solid fa-city"></i> Tisseo</a>
-                @endif
-                <span class="sp"></span>
-                <a class="btn-synth" href="{{ route('suivi.synthese', ['societe' => $societe, 'annee' => $annee, 'type' => $activeType]) }}" title="Ouvrir la page Synthèse VF &amp; Évolution mensuelle">
+                <a class="btn-synth" href="{{ route('suivi.synthese', ['societe' => $societe, 'annee' => $annee, 'type' => $activeType]) }}" title="Ouvrir la Synthèse VF {{ $socLabel }}">
                     <i class="fa-solid fa-coins"></i> Synthèse VF
                 </a>
             </div>
@@ -949,7 +981,7 @@
     </div>
 
     <section class="kpis">
-        <div class="kpi" style="--c:#1a47d6">
+        <div class="kpi" style="--c:{{ $societe === 'tesseo' ? '#0d9488' : '#1a47d6' }}">
             <small>MT Attachement</small>
             <b id="k-att">{{ number_format($tot['att'], 2, ',', ' ') }}<i>€</i></b>
             <div class="sub">Saisie manuelle</div>
@@ -986,7 +1018,7 @@
 
     @if(\Illuminate\Support\Facades\Route::has('suivi.doublons'))
         <div class="dup-banner" id="dupBanner"></div>
-      
+        <div class="dup-ok" id="dupOk"></div>
     @endif
 
     @if(session('success'))
@@ -1720,8 +1752,8 @@
     var tokenEl = document.querySelector('#suiviForm input[name=_token]');
     var token = tokenEl ? tokenEl.value : '';
     var IDX = {};
-    var ACC = {};    // code => liste des emplacements acceptés (null = ancienne acceptation : tout accepté)
-    var LAST = {};   // dernier regroupement calculé : code => groupe
+    var ACC = {};
+    var LAST = {};
     var canAct = !!(CAN_EDIT && URL_ACC && URL_REV);
 
     var FIELD_LABELS = {
@@ -1759,8 +1791,6 @@
         });
     }
 
-    /* Un code est accepté seulement si TOUS ses emplacements actuels étaient déjà acceptés.
-       Un nouvel emplacement (3e fois, etc.) => l'alerte revient. */
     function covered(code, keys) {
         if (!hasAcc(code)) return false;
         var ok = ACC[code];
@@ -1768,7 +1798,6 @@
         return keys.every(function (k) { return ok.indexOf(k) > -1; });
     }
 
-    /* ---------- Appels serveur : accepter / annuler ---------- */
     function call(method, url, payload) {
         return fetch(url, {
             method: method,
@@ -1800,7 +1829,6 @@
         call('DELETE', URL_REV, { societe: SOC, code: code });
     }
 
-    /* ---------- Regroupement des doublons par code ---------- */
     function collectGroups(liveCodes) {
         var allCodes = {};
         Object.keys(IDX).forEach(function (c) { allCodes[c.toUpperCase()] = true; });
@@ -1853,7 +1881,6 @@
         return groups;
     }
 
-    /* ---------- Bandeau rouge : doublons NON acceptés ---------- */
     function renderBanner(groups) {
         if (!banner) return;
         banner.innerHTML = '';
@@ -1886,7 +1913,6 @@
                 box.appendChild(a);
             });
 
-            // Déjà accepté avant, mais une nouvelle occurrence est apparue
             if (hasAcc(g.code)) {
                 box.appendChild(el('span', '', '(nouvelle occurrence)'));
             }
@@ -1905,7 +1931,6 @@
         banner.classList.add('show');
     }
 
-    /* ---------- Ligne verte : doublons acceptés (avec annulation) ---------- */
     function renderOk(groups) {
         if (!okBox) return;
         okBox.innerHTML = '';
@@ -1959,7 +1984,6 @@
         var count = 0;
         inputs.forEach(function (i) {
             var n = last4(i.value), msgs = [];
-            // un doublon accepté (sans nouvelle occurrence) n'est plus un doublon
             if (n && !accOk[n]) {
                 var list = IDX[n] ? IDX[n] : [];
                 list.forEach(function (l) {

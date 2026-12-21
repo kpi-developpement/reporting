@@ -358,7 +358,9 @@ class PttController extends Controller
 
             if (!$hasFilters && !$needsPhpSort) {
                 $baseQuery = DB::table('ptt_rows')->where($fk, $activeBatch->id);
-                $filteredTotal = (float) (clone $baseQuery)->sum('montant');
+                $filteredTotal = $activeBatch->total_montant !== null
+                    ? (float) $activeBatch->total_montant
+                    : (float) (clone $baseQuery)->sum('montant');
 
                 if ($sortByMontant) {
                     $baseQuery->orderBy('montant', $dir);
@@ -376,6 +378,14 @@ class PttController extends Controller
                 });
 
                 $rows = $paginator;
+            } elseif (
+                !$needsPhpSort
+                && ($fast = $this->sqlFilteredPage(
+                    $fk, $activeBatch, $q, $col, $exact, $cleanFlt, $cleanSel, $sortByMontant, $dir, $perPage
+                )) !== null
+            ) {
+                // Recherche / filtres exécutés par MySQL : plus de lecture de toutes les lignes en PHP.
+                [$rows, $filteredTotal] = $fast;
             } else {
                 // Filtrage / tri compatibles MySQL & MariaDB sans JSON_EXTRACT / JSON_UNQUOTE
                 @set_time_limit(180);
@@ -486,6 +496,98 @@ class PttController extends Controller
             'dir' => $dir,
             'canEdit' => $this->canEdit($request),
         ]);
+    }
+
+    /**
+     * Recherche et filtres de colonnes exécutés en SQL (rapide). Retourne null quand ce n'est pas
+     * applicable ou si le serveur SQL refuse les fonctions JSON : l'appelant retombe alors sur
+     * le balayage PHP (plus lent mais compatible partout).
+     *
+     * @return array{0: LengthAwarePaginator, 1: float}|null
+     */
+    private function sqlFilteredPage(
+        string $fk,
+        $batch,
+        string $q,
+        string $col,
+        bool $exact,
+        array $flt,
+        array $sel,
+        bool $sortByMontant,
+        string $dir,
+        int $perPage
+    ): ?array {
+        $needsJson = ($q !== '' && $col !== '') || !empty($flt) || !empty($sel);
+        if ($needsJson && Cache::get('ptt.sqljson.disabled')) {
+            return null;
+        }
+
+        $cell = "TRIM(COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(`data`, ?)) AS CHAR), ''))";
+        $query = DB::table('ptt_rows')->where($fk, $batch->id);
+
+        if ($q !== '') {
+            if ($col === '') {
+                // Toutes les colonnes : colonne search_text (ou LIKE sur le JSON pour les anciens lots).
+                $this->applyUnifiedSearch($query, $q, [], $exact);
+            } elseif ($exact) {
+                $query->whereRaw("{$cell} = ?", [$this->colPath($col), $q]);
+            } else {
+                $query->whereRaw("{$cell} LIKE ?", [$this->colPath($col), '%' . $this->escapeLike($q) . '%']);
+            }
+        }
+
+        foreach ($flt as $c => $val) {
+            $query->whereRaw("{$cell} LIKE ?", [$this->colPath((string) $c), '%' . $this->escapeLike((string) $val) . '%']);
+        }
+
+        foreach ($sel as $c => $vals) {
+            $hasEmpty = in_array('__EMPTY__', $vals, true);
+            $plain = [];
+            foreach ($vals as $v) {
+                if ($v !== '__EMPTY__') {
+                    $plain[] = trim((string) $v);
+                }
+            }
+            $path = $this->colPath((string) $c);
+            $query->where(function ($w) use ($cell, $path, $plain, $hasEmpty) {
+                if ($plain) {
+                    $w->orWhereRaw(
+                        "{$cell} IN (" . implode(',', array_fill(0, count($plain), '?')) . ')',
+                        array_merge([$path], $plain)
+                    );
+                }
+                if ($hasEmpty) {
+                    $w->orWhereRaw("{$cell} = ''", [$path]);
+                }
+                if (!$plain && !$hasEmpty) {
+                    $w->whereRaw('1 = 0');
+                }
+            });
+        }
+
+        try {
+            $total = (float) (clone $query)->sum('montant');
+            if ($sortByMontant) {
+                $query->orderBy('montant', $dir);
+            }
+            $paginator = $query
+                ->select(['id', 'row_number', 'montant', 'data'])
+                ->orderBy('row_number')
+                ->paginate($perPage)
+                ->withQueryString();
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($needsJson && stripos($e->getMessage(), 'json') !== false) {
+                Cache::put('ptt.sqljson.disabled', 1, now()->addDay());
+            }
+            return null;
+        }
+
+        $paginator->getCollection()->transform(function ($r) {
+            $r->parsed = json_decode((string) $r->data, true) ?: [];
+            return $r;
+        });
+
+        return [$paginator, $total];
     }
 
     /**
@@ -691,6 +793,15 @@ class PttController extends Controller
         $cleanSel = $this->cleanSelParams($sel, $headers);
         $hasFilters = ($q !== '' || !empty($cleanFlt) || !empty($cleanSel));
 
+        // Même calcul déjà fait (mêmes filtres, mêmes colonnes, lot inchangé) : réponse instantanée.
+        $sumCacheKey = 'ptt.sum.v1.' . $batchRow->id . '.' . md5(
+            (string) ($batchRow->updated_at ?? '') . '|' . json_encode([$q, $col, $exact, $cleanFlt, $cleanSel, $validCols])
+        );
+        $sumCached = Cache::get($sumCacheKey);
+        if (is_array($sumCached)) {
+            return response()->json(['by_col' => $sumCached]);
+        }
+
         @set_time_limit(180);
         DB::connection()->disableQueryLog();
 
@@ -723,6 +834,8 @@ class PttController extends Controller
         foreach ($byCol as $c => $val) {
             $byCol[$c] = round($val, 2);
         }
+
+        Cache::put($sumCacheKey, $byCol, now()->addHours(6));
 
         return response()->json(['by_col' => $byCol]);
     }
@@ -788,6 +901,13 @@ class PttController extends Controller
                 ]);
             }
 
+            // Valeurs déjà calculées pour ce lot et cette colonne : réponse instantanée.
+            $valuesCacheKey = 'ptt.values.v1.' . $batchRow->id . '.' . md5((string) ($batchRow->updated_at ?? '') . '|' . $col);
+            $valuesCached = Cache::get($valuesCacheKey);
+            if (is_array($valuesCached)) {
+                return response()->json(['values' => $valuesCached]);
+            }
+
             @set_time_limit(120);
             DB::connection()->disableQueryLog();
 
@@ -842,6 +962,8 @@ class PttController extends Controller
                 $item['tot'] = round((float) $item['tot'], 2);
             }
             unset($item);
+
+            Cache::put($valuesCacheKey, $items, now()->addDays(30));
 
             return response()->json(['values' => $items]);
 

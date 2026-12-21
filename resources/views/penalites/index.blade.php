@@ -885,7 +885,6 @@
             text-overflow: ellipsis;
             background: var(--white);
             vertical-align: middle;
-            transition: background-color 0.16s ease;
         }
         tbody td:last-child { border-right: 0; }
         tbody tr:nth-child(even) td { background: #fafcff; }
@@ -914,8 +913,8 @@
             color: var(--purple);
         }
         td.cm-exp {
-            min-width: 220px;
-            max-width: 380px;
+            min-width: 150px;
+            max-width: 300px;
             color: var(--ink-700);
             background: #f5f9ff;
         }
@@ -1447,7 +1446,7 @@
     $otherEntreprise = $entreprise === 'kyntus' ? 'tisseo' : 'kyntus';
     $otherLabel = $otherEntreprise === 'tisseo' ? 'TISSEO' : 'KYNTUS';
     $commentColLabel = $commentColLabel ?? ('Commentaire ' . $entrepriseLabel);
-    $perPage = (int) ($perPage ?? 50);
+    $perPage = (int) ($perPage ?? 5000);
     $activeFlt = $activeFlt ?? [];
     $activeSel = $activeSel ?? [];
     $hasFilters = ($q !== '' || $st !== '' || !empty($activeFlt) || !empty($activeSel));
@@ -1640,13 +1639,13 @@
                 @endforeach
             </nav>
 
-            @if(!empty($spec['export_col']) && $isAdmin)
+            @if(!empty($spec['export_cols']) && $isAdmin)
                 <form class="exp-strip" method="POST" action="{{ route('penalites.store') }}" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="import_type" value="check_comments">
                     <input type="hidden" name="entreprise" value="{{ $entreprise }}">
                     <input type="hidden" name="batch_id" value="{{ $batch->id }}">
-                    <strong><i class="fa-solid fa-comments"></i> Commentaires depuis un export</strong>
+                    <strong><i class="fa-solid fa-list-check"></i> Etat &amp; code clôture depuis un export</strong>
                     <input type="file" name="file" accept=".xlsx" required>
                     <button class="btn btn-navy btn-sm" type="submit">
                         <i class="fa-solid fa-file-import"></i>
@@ -1663,10 +1662,10 @@
                         @endif
                     </span>
                 </form>
-            @elseif(!empty($spec['export_col']) && ($batch->export_file ?? null))
+            @elseif(!empty($spec['export_cols']) && ($batch->export_file ?? null))
                 <div class="exp-strip">
                     <span class="info">
-                        Dernier export de commentaires : <b>{{ $batch->export_file }}</b> · <b>{{ $batch->export_count }}</b> ligne(s) liée(s)
+                        Dernier export (etat / code clôture) : <b>{{ $batch->export_file }}</b> · <b>{{ $batch->export_count }}</b> ligne(s) liée(s)
                     </span>
                 </div>
             @endif
@@ -1697,12 +1696,6 @@
                         <option value="contestable" @selected($st === 'contestable')>Contestable</option>
                     </select>
                 @endif
-
-                <select class="s-select" name="per_page" aria-label="Lignes par page" onchange="this.form.submit()">
-                    @foreach([50, 100, 250, 500, 1000] as $pp)
-                        <option value="{{ $pp }}" @selected($perPage === $pp)>{{ $pp }} / page</option>
-                    @endforeach
-                </select>
 
                 <button class="btn btn-navy" type="submit">
                     <i class="fa-solid fa-magnifying-glass"></i> Filtrer
@@ -1759,14 +1752,19 @@
                             $allCols[] = 'KYN';
                         }
                     }
-                    if (!empty($spec['export_col'])) {
-                        $allCols[] = $spec['export_col'];
+                    foreach (array_keys($spec['export_cols'] ?? []) as $ecLabel) {
+                        $allCols[] = $ecLabel;
                     }
                     $allCols[] = 'Montant';
                     if ($spec['editable']) {
                         $allCols[] = $commentColLabel;
                         $allCols[] = 'Montant final';
                     }
+                    // Rendu progressif : les premières lignes sont affichées tout de suite, les suivantes
+                    // sont chargées par paquets au défilement (voir section 4 du script).
+                    $firstChunk = 200;
+                    $chunkSize = 300;
+                    $lazy = $rows->count() > $firstChunk;
                 @endphp
 
                 <div class="tbl-card">
@@ -1780,7 +1778,7 @@
                                             $cn === 'Montant' => 'hl-green',
                                             $cn === $commentColLabel => 'hl-amber th-cm',
                                             $cn === 'Montant final' => 'hl-amber',
-                                            ($spec['export_col'] ?? '') === $cn => 'hl-blue',
+                                            array_key_exists($cn, $spec['export_cols'] ?? []) => 'hl-blue',
                                             default => '',
                                         };
                                     @endphp
@@ -1803,6 +1801,13 @@
                         </thead>
                         <tbody>
                             @foreach($rows as $r)
+                                @if($lazy)
+                                    @if($loop->index === $firstChunk)
+                                        <template class="row-chunk">
+                                    @elseif($loop->index > $firstChunk && (($loop->index - $firstChunk) % $chunkSize) === 0)
+                                        </template><template class="row-chunk">
+                                    @endif
+                                @endif
                                 @php
                                     $note = '';
                                     if ($spec['editable'] && $r->commentaire) {
@@ -1831,8 +1836,10 @@
                                             <td class="kyn-c" title="{{ $r->kyn ?? '' }}">{{ $r->kyn ?? '' }}</td>
                                         @endif
                                     @endforeach
-                                    @if(!empty($spec['export_col']))
-                                        <td class="cm-exp" title="{{ $r->commentaire_export }}">{{ $r->commentaire_export }}</td>
+                                    @if(!empty($spec['export_cols']))
+                                        @foreach($spec['export_cols'] as $ecDb)
+                                            <td class="cm-exp" title="{{ $r->{$ecDb} }}">{{ $r->{$ecDb} }}</td>
+                                        @endforeach
                                     @endif
                                     <td class="num-main">{{ $fmt($baseMontant) }} €</td>
                                     @if($spec['editable'])
@@ -1850,6 +1857,9 @@
                                         <td class="num-final mf">{{ $fmt($finalDisplay) }} €</td>
                                     @endif
                                 </tr>
+                                @if($lazy && $loop->last)
+                                    </template>
+                                @endif
                             @endforeach
                         </tbody>
                     </table>
@@ -1925,6 +1935,7 @@
         sheets: Object.assign({}, CFG.sheetTotals || {}),
     };
     let dirtyDelta = 0;
+    const rowHooks = []; // appelés quand de nouvelles lignes sont ajoutées au tableau (chargement progressif)
 
     const cleanMoney = (v) => {
         const r = Math.round(Number(v || 0) * 100) / 100;
@@ -2121,7 +2132,16 @@
         const K_HIDE  = `pen_hide_${CFG.entreprise}_${CFG.sheet}_${colCount}`;
 
         const allRows = () => Array.from(table.querySelectorAll('tr'));
-        allRows().forEach((tr) => Array.from(tr.children).forEach((cell, idx) => { cell.dataset.i = String(idx); }));
+        // En-têtes indexés tout de suite ; les cellules du corps seulement si nécessaire (ordre / masquage).
+        ths.forEach((th, idx) => { th.dataset.i = String(idx); });
+        let indexed = false;
+        let reordered = false;
+        const indexRow = (tr) => Array.from(tr.children).forEach((cell, idx) => { cell.dataset.i = String(idx); });
+        const ensureIndexed = () => {
+            if (indexed) return;
+            indexed = true;
+            allRows().forEach(indexRow);
+        };
 
         const colName = (idx) => (ths[idx] ? (ths[idx].dataset.col || '') : '');
         const loadStore = (key, fallback) => {
@@ -2197,6 +2217,7 @@
         }
 
         function applyHidden() {
+            if (hidden.size) ensureIndexed();
             hideStyleEl.textContent = Array.from(hidden)
                 .map((idx) => `.tbl-card [data-i="${idx}"] { display: none; }`)
                 .join('\n');
@@ -2204,16 +2225,21 @@
             renderColMenu();
         }
 
-        function applyOrder() {
-            allRows().forEach((tr) => {
-                const map = {};
-                Array.from(tr.children).forEach((cell) => { map[cell.dataset.i] = cell; });
-                if (!map[0]) return;
-                tr.appendChild(map[0]);
-                order.forEach((idx) => {
-                    if (map[idx]) tr.appendChild(map[idx]);
-                });
+        function orderRow(tr) {
+            const map = {};
+            Array.from(tr.children).forEach((cell) => { map[cell.dataset.i] = cell; });
+            if (!map[0]) return;
+            tr.appendChild(map[0]);
+            order.forEach((idx) => {
+                if (map[idx]) tr.appendChild(map[idx]);
             });
+        }
+
+        function applyOrder() {
+            if (isDefaultOrder() && !reordered) return; // ordre d'origine : rien à déplacer
+            ensureIndexed();
+            allRows().forEach(orderRow);
+            reordered = !isDefaultOrder();
         }
 
         let dragIdx = null;
@@ -2479,6 +2505,11 @@
             bar.appendChild(clearAll);
         })();
 
+        rowHooks.push((trs) => {
+            if (indexed) trs.forEach(indexRow);
+            if (reordered) trs.forEach(orderRow);
+        });
+
         applyOrder();
         applyHidden();
     }
@@ -2561,7 +2592,7 @@
             }
         }
 
-        document.querySelectorAll('tr[data-id]').forEach((tr) => {
+        const initRow = (tr) => {
             const sel = tr.querySelector('.cm-st');
             const note = tr.querySelector('.cm-note');
             const stateEl = tr.querySelector('.cm-state');
@@ -2666,7 +2697,12 @@
                     note.blur();
                 }
             });
-        });
+        };
+
+        document.querySelectorAll('tr[data-id]').forEach(initRow);
+        rowHooks.push((trs) => trs.forEach((tr) => {
+            if (tr.matches && tr.matches('tr[data-id]')) initRow(tr);
+        }));
 
         if (saveAllBtn) {
             const origSaveIcon = saveAllBtn.querySelector('i');
@@ -2727,6 +2763,34 @@
                 e.returnValue = '';
             }
         });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  4. Chargement progressif des lignes (jusqu'à 5000 lignes fluides) */
+    /* ------------------------------------------------------------------ */
+    if (table) {
+        const chunks = Array.from(table.querySelectorAll('template.row-chunk'));
+        const scroller = table.closest('.tbl-card');
+        const tbody = table.tBodies[0];
+        if (chunks.length && scroller && tbody) {
+            let next = 0;
+            const loadMore = () => {
+                while (
+                    next < chunks.length &&
+                    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 700
+                ) {
+                    const tpl = chunks[next++];
+                    const frag = tpl.content;
+                    const trs = Array.from(frag.children);
+                    tbody.appendChild(frag);
+                    tpl.remove();
+                    rowHooks.forEach((hook) => hook(trs));
+                }
+            };
+            scroller.addEventListener('scroll', loadMore, { passive: true });
+            window.addEventListener('resize', loadMore);
+            loadMore();
+        }
     }
 })();
 </script>

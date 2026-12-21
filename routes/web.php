@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExportController;
@@ -88,14 +87,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/suivi', [SuiviController::class, 'index'])->name('suivi.index');
         Route::post('/suivi', [SuiviController::class, 'save'])->name('suivi.save');
 
-        // Page dédiée Synthèse MT validé VF & Évolution mensuelle.
-        Route::get('/suivi/synthese', function (Request $request) {
-            return view('suivi-synthese', [
-                'societe' => $request->query('societe', 'kyntus'),
-                'annee'   => (int) $request->query('annee', date('Y')),
-                'type'    => $request->query('type', 'RACC'),
-            ]);
-        })->name('suivi.synthese');
+        // Page dédiée Synthèse MT validé VF & Évolution mensuelle (isolée par société).
+        Route::get('/suivi/synthese', [SuiviController::class, 'synthese'])->name('suivi.synthese');
 
         // Recherche globale (montants, FAE, DELTA VF, factures, commandes, textes) dans le suivi mensuel.
         Route::get('/suivi-recherche', [SuiviController::class, 'search'])->name('suivi.search');
