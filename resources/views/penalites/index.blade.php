@@ -45,6 +45,8 @@
             --rose-line: #fda4af;
 
             --purple: #6d28d9;
+            --purple-soft: #f5f3ff;
+            --purple-line: #c4b5fd;
 
             --shadow-card: 0 14px 32px -22px rgba(10, 31, 82, 0.24), 0 2px 6px -2px rgba(10, 31, 82, 0.05);
             --shadow-pop: 0 24px 50px -14px rgba(10, 31, 82, 0.28);
@@ -731,6 +733,77 @@
             padding: 0 2px;
         }
 
+        /* Bulk comment bar (Toutes les feuilles éditables) */
+        .bulk-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 0 18px 10px;
+            padding: 10px 14px;
+            background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+            border: 1.5px solid #c7d2fe;
+            border-radius: 12px;
+        }
+        .bulk-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--navy);
+            white-space: nowrap;
+        }
+        .bulk-title i { color: var(--purple); }
+        .bulk-count {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--white);
+            border: 1px solid #c7d2fe;
+            color: var(--purple);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .bulk-bar select,
+        .bulk-bar input[type=text] {
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid var(--line-strong);
+            border-radius: 9px;
+            background: var(--white);
+            color: var(--ink-900);
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 600;
+            outline: none;
+        }
+        .bulk-bar input[type=text] {
+            flex: 1 1 240px;
+            min-width: 190px;
+            font-weight: 500;
+        }
+        .bulk-bar select:focus,
+        .bulk-bar input[type=text]:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
+        }
+        .bulk-clear-lbl {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--ink-500);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .bulk-clear-lbl input { accent-color: var(--purple); width: 14px; height: 14px; }
+
         .tbl-top-bar {
             display: flex;
             align-items: center;
@@ -840,10 +913,29 @@
             text-align: center;
             border-right: 1px solid var(--line-strong);
         }
+        thead th.col-idx.has-chk {
+            width: 78px;
+            min-width: 78px;
+        }
+        .idx-chk-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .idx-chk-wrap input[type=checkbox] {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            accent-color: var(--purple);
+            cursor: pointer;
+        }
         thead th.th-cm { min-width: 350px; }
+        thead th.th-eps { min-width: 180px; }
         thead th.hl-green { background: linear-gradient(180deg, #ecfdf5, #d1fae5); color: var(--green); border-bottom-color: var(--green-line); }
         thead th.hl-blue { background: linear-gradient(180deg, #eff6ff, #dbeafe); color: var(--blue); border-bottom-color: #93c5fd; }
         thead th.hl-amber { background: linear-gradient(180deg, #fffbeb, #fef3c7); color: var(--amber); border-bottom-color: var(--amber-line); }
+        thead th.hl-purple { background: linear-gradient(180deg, #f5f3ff, #ede9fe); color: var(--purple); border-bottom-color: var(--purple-line); }
 
         thead th.movable { cursor: grab; user-select: none; }
         thead th.dragging { opacity: 0.4; cursor: grabbing; }
@@ -889,6 +981,7 @@
         tbody td:last-child { border-right: 0; }
         tbody tr:nth-child(even) td { background: #fafcff; }
         tbody tr:hover td { background: #eef4ff; }
+        tbody tr.is-selected td { background: #f3f0ff; }
         tbody tr.is-dirty td { background: #fffbeb !important; }
         tbody tr.is-dirty td.num-row { color: var(--amber); font-weight: 800; }
 
@@ -905,6 +998,12 @@
             font-weight: 600;
             color: var(--ink-400);
             border-right: 1px solid var(--line);
+        }
+        td.num-row.has-chk {
+            width: 78px;
+            min-width: 78px;
+            max-width: 78px;
+            padding: 8px 6px;
         }
         td.kyn-c {
             font-family: 'JetBrains Mono', monospace;
@@ -943,6 +1042,39 @@
             max-width: none;
             overflow: visible;
             padding: 6px 10px;
+        }
+        td.eps-cell {
+            min-width: 180px;
+            max-width: none;
+            overflow: visible;
+            padding: 6px 10px;
+            background: #faf8ff;
+        }
+        tbody tr:hover td.eps-cell { background: #f1ecff; }
+        .eps-inp {
+            width: 100%;
+            min-width: 155px;
+            height: 30px;
+            padding: 0 8px;
+            border: 1px solid var(--purple-line);
+            border-radius: 8px;
+            background: var(--white);
+            color: var(--ink-900);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            outline: none;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .eps-inp:focus {
+            border-color: var(--purple);
+            box-shadow: 0 0 0 2.5px rgba(109, 40, 217, 0.14);
+        }
+        .eps-inp[readonly] {
+            background: #f3f6fb;
+            border-color: var(--line-strong);
+            color: var(--ink-500);
+            cursor: default;
         }
 
         /* Comment inline editor */
@@ -1140,7 +1272,6 @@
             animation: fxSlideDown 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
         }
 
-        /* Survol des cartes KPI */
         .s-card {
             transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
                         box-shadow 0.22s ease,
@@ -1159,7 +1290,6 @@
             transform: scale(1.1) rotate(-4deg);
         }
 
-        /* Popovers & tiroirs */
         .period-wrap.open .period-pop,
         .exp[open] .exp-menu,
         .imp-card.show,
@@ -1168,7 +1298,6 @@
             transform-origin: top center;
         }
 
-        /* Boutons cliquables : ripple + shine + rebond */
         .btn,
         .period-btn,
         .file-tab,
@@ -1206,7 +1335,6 @@
             transform: scale(0.95) !important;
         }
 
-        /* Reflet lumineux (shine) au survol des boutons colorés */
         .btn-green::before,
         .btn-navy::before,
         .period-btn::before,
@@ -1237,7 +1365,6 @@
             animation: fxShine 0.65s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        /* Onde lumineuse (ripple) au clic */
         .fx-ripple {
             position: absolute;
             border-radius: 50%;
@@ -1263,7 +1390,6 @@
             background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(110, 231, 183, 0.55) 46%, transparent 74%);
         }
 
-        /* Flash lumineux (halo) sur le bouton cliqué */
         .fx-glow-hit {
             animation: fxGlowBlue 0.55s cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -1275,12 +1401,10 @@
             animation: fxGlowRose 0.55s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        /* Respiration verte du bouton Enregistrer quand des modifications sont prêtes */
         .btn-save-top.dirty:not(.fx-glow-hit) {
             animation: fxSavePulse 2s ease-in-out infinite;
         }
 
-        /* Retour visuel sur statut, Montant final, ligne sauvegardée et cartes KPI */
         .cm-st.fx-st-pop {
             animation: fxPopShort 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
@@ -1298,7 +1422,6 @@
             animation: fxKpiFlash 0.85s ease;
         }
 
-        /* Notifications Toast */
         .fx-toast-wrap {
             position: fixed;
             right: 22px;
@@ -1334,7 +1457,6 @@
             animation: fxToastOut 0.25s ease forwards;
         }
 
-        /* Keyframes */
         @keyframes fxAuraFloat {
             0%   { transform: scale(1) translate3d(0, 0, 0); }
             100% { transform: scale(1.04) translate3d(10px, -8px, 0); }
@@ -1407,7 +1529,6 @@
             to   { opacity: 0; transform: translateY(10px) scale(0.96); }
         }
 
-        /* Accessibilité : réduit les animations si l'utilisateur l'a demandé */
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
                 animation-duration: 0.01ms !important;
@@ -1416,7 +1537,6 @@
             }
         }
 
-        /* Responsive */
         @media (max-width: 1120px) {
             .summary-grid { grid-template-columns: 1fr 1fr; }
             .s-card.file-card { grid-column: 1 / -1; }
@@ -1429,6 +1549,7 @@
             .imp-hint { margin-left: 0; width: 100%; }
             .period-pop { left: 0; right: auto; }
             .panel-tabs, .panel-toolbar, .tbl-top-bar, .pag-bar { padding-left: 14px; padding-right: 14px; }
+            .bulk-bar { margin-left: 14px; margin-right: 14px; }
             .tbl-save-actions { width: 100%; justify-content: flex-end; }
             .fx-toast-wrap { left: 12px; right: 12px; bottom: 14px; }
             .fx-toast { width: 100%; justify-content: center; }
@@ -1451,6 +1572,15 @@
     $activeSel = $activeSel ?? [];
     $hasFilters = ($q !== '' || $st !== '' || !empty($activeFlt) || !empty($activeSel));
     $curSheetTotal = $totals['sheets'][$sheetKey] ?? ['n' => 0, 'net' => 0.0, 'brut' => 0.0];
+
+    // Détection des feuilles : colonne EPS (Malfaçons OI) & commentaire en masse (les 5 feuilles éditables)
+    $sheetNorm = strtolower(\Illuminate\Support\Str::ascii((string) $sheetKey . ' ' . (string) ($spec['label'] ?? '')));
+    $isMalfacon = ($sheetKey === 'malfacons') || str_contains($sheetNorm, 'malfacon');
+    $isCheckVoisinage = ($sheetKey === 'check') || str_contains($sheetNorm, 'voisinage');
+    $showEpsCol = $isMalfacon && !empty($spec['editable']);
+    $showBulkBar = !empty($spec['editable']) && !empty($isAdmin);
+    $bulkTargetText = ($isCheckVoisinage && $entreprise !== 'tisseo') ? 'EPS' : 'lignes';
+    $bulkTargetUnit = ($isCheckVoisinage && $entreprise !== 'tisseo') ? 'EPS' : 'ligne(s)';
 
     $switchParams = array_filter([
         'entreprise' => $otherEntreprise,
@@ -1722,11 +1852,47 @@
             @if($rows && $rows->count())
                 <div class="chips" id="chipBar"></div>
 
+                @if($showBulkBar)
+                    <!-- Barre d'application de commentaire en masse (les 5 feuilles) -->
+                    <div class="bulk-bar" id="bulkBar" aria-label="Appliquer un commentaire à plusieurs {{ $bulkTargetText }}">
+                        <span class="bulk-title">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Commentaire en masse
+                        </span>
+                        <span class="bulk-count" id="bulkCountBadge">Toutes les {{ $rows->count() }} affichées</span>
+
+                        <select id="bulkStatut" aria-label="Statut à appliquer">
+                            <option value="__keep__">Statut : ne pas changer</option>
+                            <option value="valide">Validé</option>
+                            <option value="contestable">Contestable</option>
+                            <option value="__clear__">— (effacer le statut)</option>
+                        </select>
+
+                        <input type="text" id="bulkNote" placeholder="Commentaire à appliquer aux {{ $bulkTargetText }} filtrées / cochées…" aria-label="Commentaire en masse">
+
+                        <label class="bulk-clear-lbl" title="Cocher uniquement si vous voulez vider les commentaires existants quand le champ est vide">
+                            <input type="checkbox" id="bulkClearNote"> Vider si vide
+                        </label>
+
+                        <button type="button" class="btn btn-navy btn-sm" id="bulkApplyBtn">
+                            <i class="fa-solid fa-check-double"></i> <span id="bulkApplyLbl">Appliquer ({{ $rows->count() }})</span>
+                        </button>
+
+                        <button type="button" class="btn btn-green btn-sm" id="bulkApplySaveBtn">
+                            <i class="fa-solid fa-floppy-disk"></i> Appliquer &amp; Enregistrer
+                        </button>
+                    </div>
+                @endif
+
                 <div class="tbl-top-bar">
                     <div class="hint">
                         <i class="fa-solid fa-arrows-left-right"></i> Glissez un en-tête pour déplacer ·
                         <i class="fa-solid fa-filter"></i> Filtrer ·
-                        <i class="fa-solid fa-eye-slash"></i> Masquer une colonne (affichage seulement — l'export garde l'ordre Excel)
+                        <i class="fa-solid fa-eye-slash"></i> Masquer une colonne
+                        @if($showBulkBar)
+                            · <i class="fa-regular fa-square-check"></i> Cochez des {{ $bulkTargetText }} (Shift+clic pour une plage) ou appliquez à toutes les lignes filtrées
+                        @else
+                            (affichage seulement — l'export garde l'ordre Excel)
+                        @endif
                     </div>
 
                     @if(!empty($spec['editable']) && $isAdmin)
@@ -1735,7 +1901,7 @@
                             <button type="button" class="btn btn-white btn-sm" id="cancelAllBtn" hidden>
                                 <i class="fa-solid fa-rotate-left"></i> Annuler
                             </button>
-                            <button type="button" class="btn-save-top" id="saveAllBtn" disabled title="Enregistrer toutes les modifications de cette feuille">
+                            <button type="button" class="btn-save-top" id="saveAllBtn" disabled title="Enregistrer toutes les modifications de cette feuille en une seule requête">
                                 <i class="fa-solid fa-floppy-disk"></i>
                                 <span class="save-label">Enregistrer</span>
                                 <span class="save-badge" id="saveAllCount" hidden>0</span>
@@ -1758,10 +1924,11 @@
                     $allCols[] = 'Montant';
                     if ($spec['editable']) {
                         $allCols[] = $commentColLabel;
+                        if ($showEpsCol) {
+                            $allCols[] = 'EPS';
+                        }
                         $allCols[] = 'Montant final';
                     }
-                    // Rendu progressif : les premières lignes sont affichées tout de suite, les suivantes
-                    // sont chargées par paquets au défilement (voir section 4 du script).
                     $firstChunk = 200;
                     $chunkSize = 300;
                     $lazy = $rows->count() > $firstChunk;
@@ -1771,12 +1938,22 @@
                     <table id="penTable">
                         <thead>
                             <tr>
-                                <th class="col-idx">#</th>
+                                <th class="col-idx {{ $showBulkBar ? 'has-chk' : '' }}">
+                                    @if($showBulkBar)
+                                        <span class="idx-chk-wrap">
+                                            <input type="checkbox" id="chkAllRows" title="Tout sélectionner / désélectionner" aria-label="Tout sélectionner">
+                                            <span>#</span>
+                                        </span>
+                                    @else
+                                        #
+                                    @endif
+                                </th>
                                 @foreach($allCols as $cn)
                                     @php
                                         $thClass = match (true) {
                                             $cn === 'Montant' => 'hl-green',
                                             $cn === $commentColLabel => 'hl-amber th-cm',
+                                            $cn === 'EPS' => 'hl-purple th-eps',
                                             $cn === 'Montant final' => 'hl-amber',
                                             array_key_exists($cn, $spec['export_cols'] ?? []) => 'hl-blue',
                                             default => '',
@@ -1820,11 +1997,21 @@
                                     $baseNonContestable = ($r->statut !== 'contestable' && $r->montant_final !== null)
                                         ? (float) $r->montant_final
                                         : $baseMontant;
+                                    $epsValue = $showEpsCol ? (string) ($r->eps ?? '') : '';
                                 @endphp
                                 <tr data-id="{{ $r->id }}"
                                     data-montant="{{ $baseNonContestable }}"
                                     data-final="{{ $finalDisplay }}">
-                                    <td class="num-row">{{ $rows->firstItem() + $loop->index }}</td>
+                                    <td class="num-row {{ $showBulkBar ? 'has-chk' : '' }}">
+                                        @if($showBulkBar)
+                                            <span class="idx-chk-wrap">
+                                                <input type="checkbox" class="row-chk" aria-label="Sélectionner ligne {{ $rows->firstItem() + $loop->index }}">
+                                                <span>{{ $rows->firstItem() + $loop->index }}</span>
+                                            </span>
+                                        @else
+                                            {{ $rows->firstItem() + $loop->index }}
+                                        @endif
+                                    </td>
                                     @foreach($spec['cols'] as [$label, $tone])
                                         @php
                                             $rawCell = (string) ($r->d[$label] ?? '');
@@ -1854,6 +2041,11 @@
                                                 <span class="cm-state" aria-live="polite"><i class="fa-solid fa-check"></i></span>
                                             </div>
                                         </td>
+                                        @if($showEpsCol)
+                                            <td class="eps-cell">
+                                                <input class="eps-inp" type="text" value="{{ $epsValue }}" placeholder="EPS…" {{ $isAdmin ? '' : 'readonly' }} aria-label="EPS">
+                                            </td>
+                                        @endif
                                         <td class="num-final mf">{{ $fmt($finalDisplay) }} €</td>
                                     @endif
                                 </tr>
@@ -1915,6 +2107,10 @@
         'entreprise'     => $entreprise,
         'sheet'          => $sheetKey,
         'editable'       => !empty($spec['editable']),
+        'showEpsCol'     => $showEpsCol,
+        'showBulkBar'    => $showBulkBar,
+        'bulkTargetUnit' => $bulkTargetUnit,
+        'totalPageRows'  => $rows ? $rows->count() : 0,
         'isAdmin'        => (bool) $isAdmin,
         'hasBatch'       => (bool) $batch,
         'totalsNet'      => (float) ($totals['net'] ?? 0),
@@ -1922,6 +2118,9 @@
         'sheetTotals'    => $totals['sheets'] ?? [],
         'valuesUrl'      => $batch ? route('penalites.values', ['batch' => $batch->id, 'entreprise' => $entreprise], false) : '',
         'commentBaseUrl' => parse_url(url('/penalites/rows'), PHP_URL_PATH) ?: '/penalites/rows',
+        'bulkCommentUrl' => \Illuminate\Support\Facades\Route::has('penalites.bulk')
+            ? route('penalites.bulk', ['entreprise' => $entreprise], false)
+            : ((parse_url(url('/penalites/rows/bulk'), PHP_URL_PATH) ?: '/penalites/rows/bulk') . '?entreprise=' . urlencode($entreprise)),
     ];
 @endphp
 
@@ -1935,7 +2134,8 @@
         sheets: Object.assign({}, CFG.sheetTotals || {}),
     };
     let dirtyDelta = 0;
-    const rowHooks = []; // appelés quand de nouvelles lignes sont ajoutées au tableau (chargement progressif)
+    const rowHooks = [];
+    let mountAllChunks = () => {};
 
     const cleanMoney = (v) => {
         const r = Math.round(Number(v || 0) * 100) / 100;
@@ -2132,7 +2332,6 @@
         const K_HIDE  = `pen_hide_${CFG.entreprise}_${CFG.sheet}_${colCount}`;
 
         const allRows = () => Array.from(table.querySelectorAll('tr'));
-        // En-têtes indexés tout de suite ; les cellules du corps seulement si nécessaire (ordre / masquage).
         ths.forEach((th, idx) => { th.dataset.i = String(idx); });
         let indexed = false;
         let reordered = false;
@@ -2236,7 +2435,7 @@
         }
 
         function applyOrder() {
-            if (isDefaultOrder() && !reordered) return; // ordre d'origine : rien à déplacer
+            if (isDefaultOrder() && !reordered) return;
             ensureIndexed();
             allRows().forEach(orderRow);
             reordered = !isDefaultOrder();
@@ -2515,12 +2714,13 @@
     }
 
     /* ------------------------------------------------------------------ */
-    /*  3. Édition + bouton Enregistrer unique au-dessus du tableau       */
+    /*  3. Édition (Commentaire + EPS), Bulk Save (1 requête) & Masse     */
     /* ------------------------------------------------------------------ */
     if (CFG.hasBatch && CFG.editable && CFG.isAdmin) {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const basePath = toRelUrl(CFG.commentBaseUrl).replace(/\/$/, '');
         const commentUrl = (rowId) => `${basePath}/${rowId}?entreprise=${encodeURIComponent(CFG.entreprise)}`;
+        const bulkCommentUrl = toRelUrl(CFG.bulkCommentUrl) || `${basePath}/bulk?entreprise=${encodeURIComponent(CFG.entreprise)}`;
 
         const saveAllBtn = document.getElementById('saveAllBtn');
         const saveAllCount = document.getElementById('saveAllCount');
@@ -2593,8 +2793,10 @@
         }
 
         const initRow = (tr) => {
+            if (rowApi.has(tr)) return;
             const sel = tr.querySelector('.cm-st');
             const note = tr.querySelector('.cm-note');
+            const epsInp = tr.querySelector('.eps-inp');
             const stateEl = tr.querySelector('.cm-state');
             const mfCell = tr.querySelector('.mf');
             if (!sel || !note) return;
@@ -2604,10 +2806,11 @@
             let lastPreview = savedFinal;
             let savedStatut = sel.value;
             let savedNote = note.value;
+            let savedEps = epsInp ? epsInp.value : '';
 
             const previewFinal = () => (sel.value === 'contestable' ? 0 : baseNonContestable);
 
-            const syncRow = (animateAmount = false) => {
+            const syncRow = (animateAmount = false, skipGlobalRefresh = false) => {
                 const nextPreview = cleanMoney(previewFinal());
                 const amountChanged = Math.abs(nextPreview - lastPreview) >= 0.005;
                 lastPreview = nextPreview;
@@ -2619,20 +2822,55 @@
                         fxFlash(mfCell, 'fx-mf-flash', 680);
                     }
                 }
-                const isDirty = sel.value !== savedStatut || note.value !== savedNote;
+                const isDirty = sel.value !== savedStatut
+                    || note.value !== savedNote
+                    || (epsInp ? epsInp.value !== savedEps : false);
                 tr.classList.toggle('is-dirty', isDirty);
                 if (isDirty) dirtySet.add(tr);
                 else dirtySet.delete(tr);
-                refreshDirtyState(animateAmount && amountChanged);
+                if (!skipGlobalRefresh) {
+                    refreshDirtyState(animateAmount && amountChanged);
+                }
+            };
+
+            const getPayload = () => {
+                const payload = {
+                    id: Number(tr.dataset.id),
+                    statut: sel.value || null,
+                    note: note.value,
+                };
+                if (epsInp) payload.eps = epsInp.value;
+                return payload;
+            };
+
+            const commitSaved = (submitted, serverFinal, flashRow = true) => {
+                savedStatut = submitted.statut || '';
+                savedNote = submitted.note;
+                if (epsInp && Object.prototype.hasOwnProperty.call(submitted, 'eps')) {
+                    savedEps = submitted.eps;
+                }
+                if (serverFinal !== null && serverFinal !== undefined) {
+                    savedFinal = Number(serverFinal);
+                    if (savedStatut !== 'contestable') {
+                        baseNonContestable = savedFinal;
+                    }
+                    tr.dataset.montant = String(baseNonContestable);
+                    tr.dataset.final = String(savedFinal);
+                } else {
+                    savedFinal = savedStatut === 'contestable' ? 0 : baseNonContestable;
+                }
+                setRowState(stateEl, 'saved');
+                syncRow(false, true);
+                if (flashRow) fxFlash(tr, 'fx-row-saved', 1080);
             };
 
             const saveRow = () => {
-                if (sel.value === savedStatut && note.value === savedNote) {
+                const epsChanged = epsInp ? epsInp.value !== savedEps : false;
+                if (sel.value === savedStatut && note.value === savedNote && !epsChanged) {
                     return Promise.resolve(true);
                 }
 
-                const subStatut = sel.value;
-                const subNote = note.value;
+                const submitted = getPayload();
                 setRowState(stateEl, 'saving');
 
                 return fetch(commentUrl(tr.dataset.id), {
@@ -2642,7 +2880,7 @@
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': csrfToken,
                     },
-                    body: JSON.stringify({ statut: subStatut || null, note: subNote }),
+                    body: JSON.stringify(submitted),
                 })
                     .then((res) => {
                         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -2650,22 +2888,9 @@
                     })
                     .then((data) => {
                         if (!data || !data.ok) throw new Error('Réponse invalide');
-                        savedStatut = subStatut;
-                        savedNote = subNote;
-                        if (data.montant_final !== null && data.montant_final !== undefined) {
-                            savedFinal = Number(data.montant_final);
-                            if (subStatut !== 'contestable') {
-                                baseNonContestable = savedFinal;
-                            }
-                            tr.dataset.montant = String(baseNonContestable);
-                            tr.dataset.final = String(savedFinal);
-                        } else {
-                            savedFinal = subStatut === 'contestable' ? 0 : baseNonContestable;
-                        }
                         if (data.totals) setServerTotals(data.totals);
-                        setRowState(stateEl, 'saved');
-                        syncRow(false);
-                        fxFlash(tr, 'fx-row-saved', 1080);
+                        commitSaved(submitted, data.montant_final, true);
+                        refreshDirtyState(true);
                         return true;
                     })
                     .catch(() => {
@@ -2677,12 +2902,24 @@
             const revertRow = () => {
                 sel.value = savedStatut;
                 note.value = savedNote;
+                if (epsInp) epsInp.value = savedEps;
                 syncRow(true);
+            };
+
+            const applyBulk = (statutMode, noteVal, shouldSetNote) => {
+                if (statutMode === '__clear__') sel.value = '';
+                else if (statutMode !== '__keep__') sel.value = statutMode;
+                if (shouldSetNote) note.value = noteVal;
+                syncRow(false, true);
             };
 
             rowApi.set(tr, {
                 save: saveRow,
                 revert: revertRow,
+                applyBulk,
+                getPayload,
+                commitSaved,
+                setState: (mode) => setRowState(stateEl, mode),
                 delta: () => cleanMoney(previewFinal() - savedFinal),
             });
 
@@ -2697,6 +2934,15 @@
                     note.blur();
                 }
             });
+            if (epsInp) {
+                epsInp.addEventListener('input', () => syncRow(false));
+                epsInp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        epsInp.blur();
+                    }
+                });
+            }
         };
 
         document.querySelectorAll('tr[data-id]').forEach(initRow);
@@ -2704,45 +2950,91 @@
             if (tr.matches && tr.matches('tr[data-id]')) initRow(tr);
         }));
 
-        if (saveAllBtn) {
-            const origSaveIcon = saveAllBtn.querySelector('i');
-            const origSaveLabel = saveAllBtn.querySelector('.save-label');
+        const origSaveIcon = saveAllBtn ? saveAllBtn.querySelector('i') : null;
+        const origSaveLabel = saveAllBtn ? saveAllBtn.querySelector('.save-label') : null;
 
-            saveAllBtn.addEventListener('click', async () => {
-                const targets = Array.from(dirtySet);
-                if (!targets.length || isBatchSaving) return;
+        async function runBatchSave() {
+            const targets = Array.from(dirtySet).filter((tr) => rowApi.has(tr));
+            if (!targets.length || isBatchSaving) return;
 
-                isBatchSaving = true;
-                saveAllBtn.disabled = true;
-                if (cancelAllBtn) cancelAllBtn.disabled = true;
-                if (origSaveIcon) origSaveIcon.className = 'fa-solid fa-spinner fa-spin';
-                if (origSaveLabel) origSaveLabel.textContent = 'Enregistrement…';
-                setGlobalStatus('', '');
+            const payloads = targets.map((tr) => rowApi.get(tr).getPayload());
+            const showSpinners = targets.length <= 100;
+            const shouldFlash = targets.length <= 50;
 
-                let saved = 0;
-                let failed = 0;
-                for (const tr of targets) {
-                    const api = rowApi.get(tr);
-                    if (!api) continue;
-                    const ok = await api.save();
-                    if (ok) saved++;
-                    else failed++;
+            isBatchSaving = true;
+            if (saveAllBtn) saveAllBtn.disabled = true;
+            if (cancelAllBtn) cancelAllBtn.disabled = true;
+            if (origSaveIcon) origSaveIcon.className = 'fa-solid fa-spinner fa-spin';
+            if (origSaveLabel) origSaveLabel.textContent = `Enregistrement (${targets.length})…`;
+            setGlobalStatus('', '');
+
+            if (showSpinners) {
+                targets.forEach((tr) => rowApi.get(tr).setState('saving'));
+            }
+
+            try {
+                const res = await fetch(bulkCommentUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        entreprise: CFG.entreprise,
+                        items: payloads,
+                    }),
+                });
+
+                let data = null;
+                try { data = await res.json(); } catch (_) {}
+
+                if (!res.ok) {
+                    const msg = (data && data.message) ? data.message : `HTTP ${res.status}`;
+                    throw new Error(msg);
                 }
+                if (!data || !data.ok) {
+                    throw new Error('Réponse invalide');
+                }
+
+                if (data.totals) setServerTotals(data.totals);
+                const updatedMap = data.updated || {};
+
+                targets.forEach((tr, idx) => {
+                    const api = rowApi.get(tr);
+                    const sent = payloads[idx];
+                    if (!api || !sent) return;
+                    const rowRes = updatedMap[sent.id] ?? updatedMap[String(sent.id)] ?? null;
+                    const serverFinal = (rowRes && rowRes.montant_final !== undefined)
+                        ? rowRes.montant_final
+                        : null;
+                    api.commitSaved(sent, serverFinal, shouldFlash);
+                });
 
                 isBatchSaving = false;
                 if (origSaveIcon) origSaveIcon.className = 'fa-solid fa-floppy-disk';
                 if (origSaveLabel) origSaveLabel.textContent = 'Enregistrer';
                 if (cancelAllBtn) cancelAllBtn.disabled = false;
-                refreshDirtyState(saved > 0);
+                refreshDirtyState(true);
 
-                if (failed > 0) {
-                    setGlobalStatus(`${failed} ligne(s) en échec`, 'err');
-                    fxToast(`${failed} ligne(s) n'ont pas pu être enregistrées`, 'err');
-                } else {
-                    setGlobalStatus(`${saved} modification(s) enregistrée(s)`, 'ok');
-                    fxToast(`${saved} modification(s) enregistrée(s) !`, 'ok');
-                }
-            });
+                const count = Number(data.count || targets.length);
+                setGlobalStatus(`${count} modification(s) enregistrée(s)`, 'ok');
+                fxToast(`${count} modification(s) enregistrée(s) en une seule fois !`, 'ok');
+            } catch (err) {
+                targets.forEach((tr) => rowApi.get(tr)?.setState('error'));
+                isBatchSaving = false;
+                if (origSaveIcon) origSaveIcon.className = 'fa-solid fa-floppy-disk';
+                if (origSaveLabel) origSaveLabel.textContent = 'Enregistrer';
+                if (cancelAllBtn) cancelAllBtn.disabled = false;
+                refreshDirtyState(false);
+
+                setGlobalStatus('Échec de l’enregistrement groupé', 'err');
+                fxToast(`Erreur lors de l'enregistrement (${err.message})`, 'err');
+            }
+        }
+
+        if (saveAllBtn) {
+            saveAllBtn.addEventListener('click', runBatchSave);
         }
 
         if (cancelAllBtn) {
@@ -2755,6 +3047,138 @@
                 setGlobalStatus('', '');
                 fxToast('Modifications annulées');
             });
+        }
+
+        /* --- Barre d'action en masse (les 5 feuilles éditables) --- */
+        if (CFG.showBulkBar && table) {
+            const chkAll = document.getElementById('chkAllRows');
+            const bulkStatut = document.getElementById('bulkStatut');
+            const bulkNote = document.getElementById('bulkNote');
+            const bulkClearNote = document.getElementById('bulkClearNote');
+            const bulkApplyBtn = document.getElementById('bulkApplyBtn');
+            const bulkApplyLbl = document.getElementById('bulkApplyLbl');
+            const bulkApplySaveBtn = document.getElementById('bulkApplySaveBtn');
+            const bulkCountBadge = document.getElementById('bulkCountBadge');
+            const unitLabel = CFG.bulkTargetUnit || 'ligne(s)';
+            const unitSuffix = unitLabel === 'EPS' ? ' EPS' : '';
+            let lastClickedChk = null;
+
+            const getRowChks = () => Array.from(table.querySelectorAll('tbody .row-chk'));
+            const getCheckedRows = () => getRowChks()
+                .filter((cb) => cb.checked)
+                .map((cb) => cb.closest('tr[data-id]'))
+                .filter(Boolean);
+
+            function updateSelectionUI() {
+                const allChks = getRowChks();
+                const checkedCount = allChks.filter((cb) => cb.checked).length;
+                const totalCount = Number(CFG.totalPageRows || allChks.length);
+
+                if (chkAll) {
+                    chkAll.checked = checkedCount > 0 && checkedCount === totalCount;
+                    chkAll.indeterminate = checkedCount > 0 && checkedCount < totalCount;
+                }
+                if (bulkCountBadge) {
+                    bulkCountBadge.textContent = checkedCount > 0
+                        ? `${checkedCount} ${unitLabel} sélectionnée(s)`
+                        : `Toutes les ${totalCount} affichées`;
+                }
+                if (bulkApplyLbl) {
+                    bulkApplyLbl.textContent = checkedCount > 0
+                        ? `Appliquer (${checkedCount})`
+                        : `Appliquer (${totalCount})`;
+                }
+            }
+
+            table.addEventListener('click', (e) => {
+                const cb = e.target.closest('.row-chk');
+                if (!cb) return;
+                const allChks = getRowChks();
+                if (e.shiftKey && lastClickedChk && lastClickedChk !== cb) {
+                    const start = allChks.indexOf(lastClickedChk);
+                    const end = allChks.indexOf(cb);
+                    if (start !== -1 && end !== -1) {
+                        const [lo, hi] = start < end ? [start, end] : [end, start];
+                        for (let i = lo; i <= hi; i++) {
+                            allChks[i].checked = cb.checked;
+                            allChks[i].closest('tr')?.classList.toggle('is-selected', cb.checked);
+                        }
+                    }
+                } else {
+                    cb.closest('tr')?.classList.toggle('is-selected', cb.checked);
+                }
+                lastClickedChk = cb;
+                updateSelectionUI();
+            });
+
+            if (chkAll) {
+                chkAll.addEventListener('change', () => {
+                    mountAllChunks();
+                    const checked = chkAll.checked;
+                    getRowChks().forEach((cb) => {
+                        cb.checked = checked;
+                        cb.closest('tr')?.classList.toggle('is-selected', checked);
+                    });
+                    updateSelectionUI();
+                });
+            }
+
+            function executeBulkApply(andSave = false) {
+                if (isBatchSaving) return;
+                const statutMode = bulkStatut ? bulkStatut.value : '__keep__';
+                const noteVal = bulkNote ? bulkNote.value.trim() : '';
+                const clearIfEmpty = bulkClearNote ? bulkClearNote.checked : false;
+                const shouldSetNote = noteVal !== '' || clearIfEmpty;
+
+                if (statutMode === '__keep__' && !shouldSetNote) {
+                    fxToast('Choisissez un statut ou saisissez un commentaire à appliquer', 'err');
+                    if (bulkNote) bulkNote.focus();
+                    return;
+                }
+
+                mountAllChunks();
+                let targets = getCheckedRows();
+                if (!targets.length) {
+                    targets = Array.from(table.querySelectorAll('tbody tr[data-id]'));
+                }
+                if (!targets.length) return;
+
+                if (andSave && targets.length > 1) {
+                    if (!confirm(`Appliquer et enregistrer sur ${targets.length} ligne(s)${unitSuffix} ?`)) {
+                        return;
+                    }
+                }
+
+                targets.forEach((tr) => {
+                    const api = rowApi.get(tr);
+                    if (api) api.applyBulk(statutMode, noteVal, shouldSetNote);
+                });
+
+                refreshDirtyState(true);
+
+                if (andSave) {
+                    runBatchSave();
+                } else {
+                    fxToast(`Appliqué à ${targets.length} ligne(s) — cliquez sur Enregistrer pour valider`, 'ok');
+                }
+            }
+
+            if (bulkApplyBtn) {
+                bulkApplyBtn.addEventListener('click', () => executeBulkApply(false));
+            }
+            if (bulkApplySaveBtn) {
+                bulkApplySaveBtn.addEventListener('click', () => executeBulkApply(true));
+            }
+            if (bulkNote) {
+                bulkNote.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        executeBulkApply(false);
+                    }
+                });
+            }
+
+            updateSelectionUI();
         }
 
         window.addEventListener('beforeunload', (e) => {
@@ -2774,18 +3198,26 @@
         const tbody = table.tBodies[0];
         if (chunks.length && scroller && tbody) {
             let next = 0;
+            const mountNextChunk = () => {
+                if (next >= chunks.length) return false;
+                const tpl = chunks[next++];
+                const frag = tpl.content;
+                const trs = Array.from(frag.children);
+                tbody.appendChild(frag);
+                tpl.remove();
+                rowHooks.forEach((hook) => hook(trs));
+                return true;
+            };
             const loadMore = () => {
                 while (
                     next < chunks.length &&
                     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 700
                 ) {
-                    const tpl = chunks[next++];
-                    const frag = tpl.content;
-                    const trs = Array.from(frag.children);
-                    tbody.appendChild(frag);
-                    tpl.remove();
-                    rowHooks.forEach((hook) => hook(trs));
+                    mountNextChunk();
                 }
+            };
+            mountAllChunks = () => {
+                while (mountNextChunk()) {}
             };
             scroller.addEventListener('scroll', loadMore, { passive: true });
             window.addEventListener('resize', loadMore);

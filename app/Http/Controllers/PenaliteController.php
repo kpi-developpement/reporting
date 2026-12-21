@@ -6,6 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use RuntimeException;
@@ -14,8 +15,8 @@ use Throwable;
 
 /**
  * Pénalités mensuelles : import du classeur Excel, affichage par feuille,
- * commentaires saisis dans l'application, import de commentaires export
- * et suivi annuel manuel (KYNTUS / TISSEO).
+ * commentaires saisis dans l'application (unitaire et en masse),
+ * colonne EPS (Malfaçons OI), import d'export et suivi annuel manuel (KYNTUS / TISSEO).
  */
 class PenaliteController extends Controller
 {
@@ -36,10 +37,12 @@ class PenaliteController extends Controller
     private const DEFAULT_PER_PAGE  = 5000;
     private const EXPERTISE_UNIT    = 150;
 
+    private ?bool $epsColExists = null;
+
     /**
      * Feuilles et colonnes affichées dans l'ordre Excel.
      * Les colonnes KYN, Etat/Code clôture export (si définies), Montant,
-     * Commentaire entreprise et Montant final sont ajoutées dynamiquement.
+     * Commentaire entreprise, EPS (Malfaçons OI) et Montant final sont ajoutées dynamiquement.
      */
     public const SHEETS = [
         'audits' => [
@@ -178,10 +181,17 @@ class PenaliteController extends Controller
 
             if ($q !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-                $query->whereRaw(
-                    "(CAST(data AS CHAR) LIKE ? OR COALESCE(etat_export, '') LIKE ? OR COALESCE(code_cloture_export, '') LIKE ? OR COALESCE(kyn, '') LIKE ?)",
-                    [$like, $like, $like, $like]
-                );
+                if ($this->hasEpsColumn()) {
+                    $query->whereRaw(
+                        "(CAST(data AS CHAR) LIKE ? OR COALESCE(etat_export, '') LIKE ? OR COALESCE(code_cloture_export, '') LIKE ? OR COALESCE(kyn, '') LIKE ? OR COALESCE(eps, '') LIKE ?)",
+                        [$like, $like, $like, $like, $like]
+                    );
+                } else {
+                    $query->whereRaw(
+                        "(CAST(data AS CHAR) LIKE ? OR COALESCE(etat_export, '') LIKE ? OR COALESCE(code_cloture_export, '') LIKE ? OR COALESCE(kyn, '') LIKE ?)",
+                        [$like, $like, $like, $like]
+                    );
+                }
             }
 
             $activeFlt = $this->cleanFlt($request->query('flt', []), $spec, $company);
@@ -378,13 +388,14 @@ class PenaliteController extends Controller
         abort_unless($batchExists, 404);
 
         $directCols = [
-            'KYN'                => 'kyn',
+            'KYN'                 => 'kyn',
             'Etat export'         => 'etat_export',
             'Code clôture export' => 'code_cloture_export',
-            'Montant'            => 'montant',
-            'Commentaire KYNTUS' => 'commentaire',
-            'Commentaire TISSEO' => 'commentaire',
-            'Montant final'      => 'montant_final',
+            'Montant'             => 'montant',
+            'Commentaire KYNTUS'  => 'commentaire',
+            'Commentaire TISSEO'  => 'commentaire',
+            'EPS'                 => 'eps',
+            'Montant final'       => 'montant_final',
         ];
         $selectCol = $directCols[$col] ?? 'data';
 
@@ -457,8 +468,9 @@ class PenaliteController extends Controller
 
             $filename = $request->file('file')->getClientOriginalName();
             $company = strtolower((string) $request->input('entreprise'));
+            $hasEpsCol = $this->hasEpsColumn();
 
-            DB::transaction(function () use ($mois, $filename, $sheetsData, $company) {
+            DB::transaction(function () use ($mois, $filename, $sheetsData, $company, $hasEpsCol) {
                 $old = DB::table('penalite_batches')
                     ->where('entreprise', $company)
                     ->where('mois', $mois)
@@ -466,19 +478,30 @@ class PenaliteController extends Controller
 
                 $keptComments = [];
                 if ($old) {
+                    $selectCols = ['sheet', 'ref', 'statut', 'commentaire', 'etat_export', 'code_cloture_export'];
+                    if ($hasEpsCol) {
+                        $selectCols[] = 'eps';
+                    }
+
                     $oldRows = DB::table('penalite_rows')
                         ->where('batch_id', $old->id)
                         ->whereNotNull('ref')
                         ->where('ref', '!=', '')
-                        ->where(function ($q) {
+                        ->where(function ($q) use ($hasEpsCol) {
                             $q->where(function ($qq) {
                                 $qq->whereNotNull('commentaire')->where('commentaire', '!=', '');
                             })
                                 ->orWhereNotNull('statut')
                                 ->orWhereNotNull('etat_export')
                                 ->orWhereNotNull('code_cloture_export');
+
+                            if ($hasEpsCol) {
+                                $q->orWhere(function ($qq) {
+                                    $qq->whereNotNull('eps')->where('eps', '!=', '');
+                                });
+                            }
                         })
-                        ->get(['sheet', 'ref', 'statut', 'commentaire', 'etat_export', 'code_cloture_export']);
+                        ->get($selectCols);
 
                     foreach ($oldRows as $oldRow) {
                         $refKey = mb_strtoupper(trim((string) $oldRow->ref));
@@ -527,25 +550,31 @@ class PenaliteController extends Controller
                         $etatExport = $kept->etat_export ?? null;
                         $codeExport = $kept->code_cloture_export ?? null;
 
-                        $chunk[] = [
-                            'batch_id'           => $batchId,
-                            'sheet'              => $key,
-                            'row_number'         => $rowNum,
-                            'ref'                => $ref !== '' ? $ref : null,
-                            'etat_export'        => $etatExport,
+                        $rowData = [
+                            'batch_id'            => $batchId,
+                            'sheet'               => $key,
+                            'row_number'          => $rowNum,
+                            'ref'                 => $ref !== '' ? $ref : null,
+                            'etat_export'         => $etatExport,
                             'code_cloture_export' => $codeExport,
-                            'kyn'                => ($r['kyn'] ?? '') !== '' ? Str::limit($r['kyn'], 60, '') : null,
-                            'data'               => json_encode(
+                            'kyn'                 => ($r['kyn'] ?? '') !== '' ? Str::limit($r['kyn'], 60, '') : null,
+                            'data'                => json_encode(
                                 $r['data'],
                                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
                             ),
-                            'montant'            => $r['montant'],
-                            'statut'             => $statut,
-                            'commentaire'        => $comment !== '' ? $comment : null,
-                            'montant_final'      => $this->finalAmount($statut, $r['montant']),
-                            'created_at'         => $now,
-                            'updated_at'         => $now,
+                            'montant'             => $r['montant'],
+                            'statut'              => $statut,
+                            'commentaire'         => $comment !== '' ? $comment : null,
+                            'montant_final'       => $this->finalAmount($statut, $r['montant']),
+                            'created_at'          => $now,
+                            'updated_at'          => $now,
                         ];
+
+                        if ($hasEpsCol) {
+                            $rowData['eps'] = ($kept && property_exists($kept, 'eps')) ? $kept->eps : null;
+                        }
+
+                        $chunk[] = $rowData;
 
                         if (count($chunk) >= 500) {
                             DB::table('penalite_rows')->insert($chunk);
@@ -595,6 +624,7 @@ class PenaliteController extends Controller
         $data = $request->validate([
             'statut' => ['nullable', 'in:valide,contestable'],
             'note'   => ['nullable', 'string', 'max:1000'],
+            'eps'    => ['nullable', 'string', 'max:255'],
         ]);
 
         $company = strtolower((string) $request->input('entreprise', $request->query('entreprise', '')));
@@ -611,29 +641,160 @@ class PenaliteController extends Controller
 
         $statut = $data['statut'] ?? null;
         $statut = $statut === '' ? null : $statut;
-        $note = trim((string) ($data['note'] ?? ''));
-
-        $commentaire = '';
-        if ($statut !== null) {
-            $commentaire = ($statut === 'contestable' ? 'Contestable' : 'Validé') . ($note !== '' ? ' - ' . $note : '');
-        } elseif ($note !== '') {
-            $commentaire = $note;
-        }
-
+        $commentaire = $this->formatComment($statut, (string) ($data['note'] ?? ''));
         $final = $this->finalAmount($statut, (float) $r->montant);
 
-        DB::table('penalite_rows')->where('id', $row)->update([
+        $update = [
             'statut'        => $statut,
             'commentaire'   => $commentaire !== '' ? $commentaire : null,
             'montant_final' => $final,
             'updated_at'    => now(),
-        ]);
+        ];
+
+        $epsVal = null;
+        if ($request->has('eps') && $r->sheet === 'malfacons' && $this->hasEpsColumn()) {
+            $epsTrim = trim((string) ($data['eps'] ?? ''));
+            $epsVal = $epsTrim !== '' ? Str::limit($epsTrim, 255, '') : null;
+            $update['eps'] = $epsVal;
+        }
+
+        DB::table('penalite_rows')->where('id', $row)->update($update);
 
         return response()->json([
             'ok'            => true,
             'commentaire'   => $commentaire,
+            'eps'           => $epsVal,
             'montant_final' => $final,
             'totals'        => $this->totals((int) $r->batch_id),
+        ]);
+    }
+
+    /**
+     * Enregistrement groupé en une seule requête HTTP :
+     * regroupe les lignes identiques pour exécuter un seul UPDATE WHERE id IN (...)
+     * par combinaison distincte, dans une unique transaction, puis recalcule les totaux une seule fois.
+     */
+    public function bulkComment(Request $request): JsonResponse
+    {
+        $this->requireAdmin();
+
+        $company = strtolower((string) $request->input('entreprise', $request->query('entreprise', '')));
+        abort_unless(in_array($company, self::ALLOWED_COMPANIES, true), 404);
+
+        $data = $request->validate([
+            'items'          => ['required', 'array', 'min:1'],
+            'items.*.id'     => ['required', 'integer'],
+            'items.*.statut' => ['nullable', 'in:valide,contestable'],
+            'items.*.note'   => ['nullable', 'string', 'max:1000'],
+            'items.*.eps'    => ['nullable', 'string', 'max:255'],
+        ]);
+
+        // Déduplique les IDs en conservant la dernière valeur reçue pour chaque ligne.
+        $byId = [];
+        foreach ($data['items'] as $item) {
+            $byId[(int) $item['id']] = $item;
+        }
+        $allIds = array_keys($byId);
+
+        $editableSheets = array_keys(array_filter(self::SHEETS, fn ($s) => !empty($s['editable'])));
+        $allowedMap = [];
+        $batchIds = [];
+
+        foreach (array_chunk($allIds, 1000) as $idChunk) {
+            $chunkRows = DB::table('penalite_rows')
+                ->join('penalite_batches', 'penalite_batches.id', '=', 'penalite_rows.batch_id')
+                ->where('penalite_batches.entreprise', $company)
+                ->whereIn('penalite_rows.sheet', $editableSheets)
+                ->whereIn('penalite_rows.id', $idChunk)
+                ->select('penalite_rows.id', 'penalite_rows.batch_id', 'penalite_rows.sheet')
+                ->get();
+
+            foreach ($chunkRows as $cr) {
+                $allowedMap[(int) $cr->id] = $cr;
+                $batchIds[(int) $cr->batch_id] = true;
+            }
+        }
+
+        abort_if(empty($allowedMap), 404);
+
+        $hasEpsCol = $this->hasEpsColumn();
+        $groups = [];
+
+        foreach ($byId as $id => $item) {
+            if (!isset($allowedMap[$id])) {
+                continue;
+            }
+
+            $statut = $item['statut'] ?? null;
+            $statut = $statut === '' ? null : $statut;
+            $formatted = $this->formatComment($statut, (string) ($item['note'] ?? ''));
+            $commentaire = $formatted !== '' ? $formatted : null;
+
+            $includeEps = array_key_exists('eps', $item)
+                && $hasEpsCol
+                && $allowedMap[$id]->sheet === 'malfacons';
+
+            $epsVal = null;
+            if ($includeEps) {
+                $epsTrim = trim((string) ($item['eps'] ?? ''));
+                $epsVal = $epsTrim !== '' ? Str::limit($epsTrim, 255, '') : null;
+            }
+
+            $groupKey = json_encode([$statut, $commentaire, $includeEps, $epsVal], JSON_UNESCAPED_UNICODE);
+            if (!isset($groups[$groupKey])) {
+                $groups[$groupKey] = [
+                    'statut'      => $statut,
+                    'commentaire' => $commentaire,
+                    'include_eps' => $includeEps,
+                    'eps'         => $epsVal,
+                    'ids'         => [],
+                ];
+            }
+            $groups[$groupKey]['ids'][] = $id;
+        }
+
+        $now = now();
+        DB::transaction(function () use ($groups, $now) {
+            foreach ($groups as $g) {
+                $update = [
+                    'statut'        => $g['statut'],
+                    'commentaire'   => $g['commentaire'],
+                    'montant_final' => $g['statut'] === 'contestable'
+                        ? 0.0
+                        : DB::raw('ROUND(montant, 2)'),
+                    'updated_at'    => $now,
+                ];
+
+                if ($g['include_eps']) {
+                    $update['eps'] = $g['eps'];
+                }
+
+                foreach (array_chunk($g['ids'], 500) as $idChunk) {
+                    DB::table('penalite_rows')->whereIn('id', $idChunk)->update($update);
+                }
+            }
+        });
+
+        $updatedIds = array_keys($allowedMap);
+        $updated = [];
+        foreach (array_chunk($updatedIds, 1000) as $idChunk) {
+            $finals = DB::table('penalite_rows')
+                ->whereIn('id', $idChunk)
+                ->pluck('montant_final', 'id');
+
+            foreach ($finals as $id => $mf) {
+                $updated[(string) $id] = ['montant_final' => (float) $mf];
+            }
+        }
+
+        $firstBatchId = array_key_first($batchIds);
+        $totals = $firstBatchId ? $this->totals((int) $firstBatchId) : null;
+
+        return response()->json([
+            'ok'      => true,
+            'count'   => count($updatedIds),
+            'updated' => $updated,
+            'totals'  => $totals,
         ]);
     }
 
@@ -649,6 +810,7 @@ class PenaliteController extends Controller
 
         $keys = $sheet === 'all' ? array_keys(self::SHEETS) : [$sheet];
         $commentLabel = $this->commentColLabel($company);
+        $hasEpsCol = $this->hasEpsColumn();
 
         $baseTmp = tempnam(sys_get_temp_dir(), 'pen');
         $tmp = $baseTmp . '.xlsx';
@@ -687,6 +849,7 @@ class PenaliteController extends Controller
         foreach ($keys as $k) {
             $spec = self::SHEETS[$k];
             $sheetName = $this->safeSheetName($spec['label']);
+            $includeEps = ($k === 'malfacons' && $hasEpsCol);
 
             if ($firstSheet) {
                 $writer->getCurrentSheet()->setName($sheetName);
@@ -709,6 +872,9 @@ class PenaliteController extends Controller
             $headers[] = 'Montant';
             if ($spec['editable']) {
                 $headers[] = $commentLabel;
+                if ($includeEps) {
+                    $headers[] = 'EPS';
+                }
                 $headers[] = 'Montant final';
             }
             $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues($headers, $headStyle));
@@ -717,7 +883,7 @@ class PenaliteController extends Controller
                 ->where('batch_id', $batch)
                 ->where('sheet', $k)
                 ->orderBy('row_number')
-                ->chunk(1000, function ($rows) use ($writer, $labels, $spec) {
+                ->chunk(1000, function ($rows) use ($writer, $labels, $spec, $includeEps) {
                     foreach ($rows as $r) {
                         $d = json_decode((string) $r->data, true) ?: [];
                         $line = [];
@@ -740,6 +906,9 @@ class PenaliteController extends Controller
                         $line[] = (float) $r->montant;
                         if ($spec['editable']) {
                             $line[] = (string) $r->commentaire;
+                            if ($includeEps) {
+                                $line[] = (string) ($r->eps ?? '');
+                            }
                             $line[] = $r->montant_final === null ? '' : (float) $r->montant_final;
                         }
                         $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues($line));
@@ -769,6 +938,19 @@ class PenaliteController extends Controller
         abort_unless($this->isAdmin(), 403, 'Action réservée aux administrateurs.');
     }
 
+    private function hasEpsColumn(): bool
+    {
+        if ($this->epsColExists === null) {
+            $this->epsColExists = Schema::hasColumn('penalite_rows', 'eps');
+        }
+        return $this->epsColExists;
+    }
+
+    private function isMalfacon(array $spec): bool
+    {
+        return ($spec['sheet'] ?? '') === 'Malfaçons OI';
+    }
+
     private function companyLabel(string $company): string
     {
         return $company === 'tisseo' ? 'TISSEO' : 'KYNTUS';
@@ -777,6 +959,15 @@ class PenaliteController extends Controller
     private function commentColLabel(string $company): string
     {
         return 'Commentaire ' . $this->companyLabel($company);
+    }
+
+    private function formatComment(?string $statut, string $note): string
+    {
+        $note = trim($note);
+        if ($statut !== null) {
+            return ($statut === 'contestable' ? 'Contestable' : 'Validé') . ($note !== '' ? ' - ' . $note : '');
+        }
+        return $note;
     }
 
     /** @return array<string, string> libellé de colonne => colonne SQL (feuilles qui reçoivent l'export). */
@@ -923,6 +1114,9 @@ class PenaliteController extends Controller
             $map[$this->commentColLabel($company)] = ['`commentaire`', []];
             $map['Commentaire KYNTUS'] = ['`commentaire`', []];
             $map['Commentaire TISSEO'] = ['`commentaire`', []];
+            if ($this->isMalfacon($spec) && $this->hasEpsColumn()) {
+                $map['EPS'] = ['`eps`', []];
+            }
             $map['Montant final'] = ['`montant_final`', []];
         }
         return $map;

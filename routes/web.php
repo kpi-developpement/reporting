@@ -78,8 +78,9 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/ptt/{id}/set-montant', [PttController::class, 'setMontant'])->whereNumber('id')->name('ptt.montant');
         Route::delete('/ptt/{id}', [PttController::class, 'destroy'])->whereNumber('id')->name('ptt.destroy');
 
-        // Pénalités : import du fichier mensuel, commentaires KYNTUS, suppression (ADMIN).
+        // Pénalités : import du fichier mensuel, commentaires KYNTUS (unitaire & en masse), suppression (ADMIN).
         Route::post('/penalites/import', [PenaliteController::class, 'store'])->name('penalites.store');
+        Route::post('/penalites/rows/bulk', [PenaliteController::class, 'bulkComment'])->name('penalites.bulk');
         Route::post('/penalites/rows/{row}', [PenaliteController::class, 'comment'])->whereNumber('row')->name('penalites.comment');
         Route::delete('/penalites/{batch}', [PenaliteController::class, 'destroy'])->whereNumber('batch')->name('penalites.destroy');
 
