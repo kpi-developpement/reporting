@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -197,7 +199,6 @@ class PenaliteController extends Controller
             $activeFlt = $this->cleanFlt($request->query('flt', []), $spec, $company);
             $activeSel = $this->cleanSel($request->query('sel', []), $spec, $company);
             $activeCols = array_values(array_unique(array_merge(array_keys($activeFlt), array_keys($activeSel))));
-            $this->applyColFilters($query, $spec, $company, $activeFlt, $activeSel);
 
             if ($spec['editable'] && $st !== '') {
                 if ($st === 'none') {
@@ -207,7 +208,21 @@ class PenaliteController extends Controller
                 }
             }
 
-            $rows = $query->orderBy('row_number')->paginate($perPage)->withQueryString();
+            // Requête de base (recherche + statut) conservée pour le repli PHP des filtres de colonne.
+            $baseQuery = clone $query;
+            $this->applyColFilters($query, $spec, $company, $activeFlt, $activeSel);
+
+            try {
+                $rows = $query->orderBy('row_number')->paginate($perPage)->withQueryString();
+            } catch (QueryException $e) {
+                // Le serveur MySQL/MariaDB a refusé le SQL JSON du filtre : on journalise la vraie cause
+                // (storage/logs/laravel.log) et on filtre côté PHP au lieu de renvoyer une erreur 500.
+                if (!$activeFlt && !$activeSel) {
+                    throw $e;
+                }
+                report($e);
+                $rows = $this->phpFilteredPage($baseQuery, $spec, $company, $activeFlt, $activeSel, $perPage, $request);
+            }
             $rows->getCollection()->transform(function ($r) {
                 $r->d = json_decode((string) $r->data, true) ?: [];
                 return $r;
@@ -1103,7 +1118,7 @@ class PenaliteController extends Controller
     {
         $map = [];
         foreach ($spec['cols'] as [$label]) {
-            $map[$label] = ['JSON_UNQUOTE(JSON_EXTRACT(`data`, ?))', ['$."' . str_replace('"', '', $label) . '"']];
+            $map[$label] = ['JSON_UNQUOTE(JSON_EXTRACT(`data`, ' . $this->jsonPathLiteral($label) . '))', []];
         }
         $map['KYN'] = ['`kyn`', []];
         foreach ($this->exportCols($spec) as $ecLabel => $ecDb) {
@@ -1120,6 +1135,66 @@ class PenaliteController extends Controller
             $map['Montant final'] = ['`montant_final`', []];
         }
         return $map;
+    }
+
+    /** Chemin JSON inséré en littéral SQL (libellés issus de SHEETS uniquement, jamais de la saisie utilisateur). */
+    private function jsonPathLiteral(string $label): string
+    {
+        $path = '$."' . str_replace(['\\', '"', "'", '?'], ['', '', "''", ''], $label) . '"';
+
+        return "'" . $path . "'";
+    }
+
+    /**
+     * Repli : applique les filtres de colonne en PHP quand le SQL JSON échoue sur le serveur.
+     * La recherche et le statut restent filtrés en SQL (requête de base).
+     */
+    private function phpFilteredPage($base, array $spec, string $company, array $flt, array $sel, int $perPage, Request $request): LengthAwarePaginator
+    {
+        $direct = [
+            'KYN'                => 'kyn',
+            'Montant'            => 'montant',
+            'Commentaire KYNTUS' => 'commentaire',
+            'Commentaire TISSEO' => 'commentaire',
+            'EPS'                => 'eps',
+            'Montant final'      => 'montant_final',
+        ];
+        foreach ($this->exportCols($spec) as $label => $dbCol) {
+            $direct[$label] = $dbCol;
+        }
+
+        $cell = function ($r, array $d, string $col) use ($direct): string {
+            $v = isset($direct[$col]) ? ($r->{$direct[$col]} ?? null) : ($d[$col] ?? null);
+
+            return $v === null ? '' : (string) $v;
+        };
+
+        $matched = [];
+        foreach ($base->orderBy('row_number')->cursor() as $r) {
+            $d = json_decode((string) $r->data, true) ?: [];
+
+            foreach ($flt as $col => $text) {
+                if (mb_stripos($cell($r, $d, $col), $text) === false) {
+                    continue 2;
+                }
+            }
+            foreach ($sel as $col => $vals) {
+                if (!in_array($cell($r, $d, $col), $vals, true)) {
+                    continue 2;
+                }
+            }
+            $matched[] = $r;
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+
+        return new LengthAwarePaginator(
+            array_slice($matched, ($page - 1) * $perPage, $perPage),
+            count($matched),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
     }
 
     private function cleanFlt($raw, array $spec, string $company): array

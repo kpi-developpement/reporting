@@ -368,6 +368,146 @@
         transform: translateY(-50%) translateX(0) scale(1);
     }
 
+    /* =========================================
+       DARK MODE GLOBAL (pour toutes les pages)
+       :where() évite d'écraser le CSS dark custom des pages qui l'ont déjà
+       ========================================= */
+    html[data-theme="dark"] {
+        --white: #0c1b36;
+        --bg-ice: #060f21;
+        --blue-50: rgba(37, 99, 235, 0.18);
+        --blue-100: rgba(96, 165, 250, 0.26);
+
+        --ink-900: #f1f5f9;
+        --ink-700: #cbd5e1;
+        --ink-500: #94a3b8;
+        --ink-400: #64748b;
+
+        --line: rgba(148, 163, 184, 0.14);
+        --line-strong: rgba(96, 165, 250, 0.42);
+        --shadow-sm: 0 12px 28px -12px rgba(0, 0, 0, 0.58);
+        --shadow-md: 0 22px 46px -18px rgba(0, 0, 0, 0.68);
+
+        /* Compatibilité Bootstrap 5 */
+        --bs-body-bg: #060f21;
+        --bs-body-color: #f1f5f9;
+        --bs-card-bg: #0c1b36;
+        --bs-border-color: rgba(148, 163, 184, 0.16);
+        --bs-table-bg: transparent;
+        --bs-table-color: #e2e8f0;
+        color-scheme: dark;
+    }
+
+    html[data-theme="dark"] :where(body) {
+        background: #060f21;
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] :where(.bg-scene) {
+        background: linear-gradient(180deg, #050d1c 0%, #091833 100%);
+    }
+
+    html[data-theme="dark"] :where(.bg-grid) {
+        background-image:
+            linear-gradient(rgba(96, 165, 250, 0.06) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(96, 165, 250, 0.06) 1px, transparent 1px);
+    }
+
+    html[data-theme="dark"] :where(.orb-1) {
+        background: radial-gradient(circle, rgba(37, 99, 235, 0.45), rgba(37, 99, 235, 0));
+        opacity: 0.42;
+    }
+
+    html[data-theme="dark"] :where(.orb-2) {
+        background: radial-gradient(circle, rgba(2, 132, 199, 0.4), rgba(2, 132, 199, 0));
+        opacity: 0.38;
+    }
+
+    html[data-theme="dark"] :where(.particle) {
+        background: #60a5fa;
+        opacity: 0.2;
+    }
+
+    html[data-theme="dark"] :where(.hero) {
+        background: linear-gradient(135deg, #0c1d3a 0%, #09162e 65%, #0f254a 100%);
+        border-color: rgba(96, 165, 250, 0.22);
+    }
+
+    html[data-theme="dark"] :where(
+        .card, .panel, .box, .stat, .kpi, .kpi-card, .stat-card,
+        .chart-card, .table-card, .table-box, .filter-card, .filter-bar,
+        .modal-content, .modal-card, .modal-box, .dropdown-menu,
+        .bg-white, .bg-light, .surface, .sheet, .paper
+    ):not(.tb-sidebar):not(.tb-sidebar *) {
+        background-image: none;
+        background-color: #0c1b36;
+        border-color: rgba(148, 163, 184, 0.16);
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] :where(
+        .card-header, .card-footer, .modal-header, .modal-footer, .panel-header, .table-head
+    ):not(.tb-sidebar *) {
+        background-color: #0f2244;
+        border-color: rgba(148, 163, 184, 0.16);
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] :where(h1, h2, h3, h4, h5, h6):not(.tb-sidebar *) {
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] :where(p, label, .text-dark, .text-body):not(.tb-sidebar *) {
+        color: #cbd5e1;
+    }
+
+    html[data-theme="dark"] :where(.text-muted, .text-secondary):not(.tb-sidebar *) {
+        color: #94a3b8;
+    }
+
+    html[data-theme="dark"] :where(
+        input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not(.search-input),
+        select,
+        textarea,
+        .form-control,
+        .form-select
+    ):not(.tb-sidebar *) {
+        background-color: #09162e;
+        border-color: rgba(148, 163, 184, 0.24);
+        color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] :where(input, textarea):not(.tb-sidebar *)::placeholder {
+        color: #64748b;
+    }
+
+    html[data-theme="dark"] :where(table, .table):not(.tb-sidebar *) {
+        color: #e2e8f0;
+        border-color: rgba(148, 163, 184, 0.14);
+    }
+
+    html[data-theme="dark"] :where(thead, thead th, table th):not(.tb-sidebar *) {
+        background-color: #102447;
+        color: #bfdbfe;
+        border-color: rgba(148, 163, 184, 0.18);
+    }
+
+    html[data-theme="dark"] :where(tbody tr, tbody td, table td):not(.tb-sidebar *) {
+        background-color: transparent;
+        color: #e2e8f0;
+        border-color: rgba(148, 163, 184, 0.12);
+    }
+
+    html[data-theme="dark"] :where(tbody tr:hover td):not(.tb-sidebar *) {
+        background-color: rgba(37, 99, 235, 0.14);
+    }
+
+    html[data-theme="dark"] :where(.btn-light, .btn-outline-secondary, .page-link):not(.tb-sidebar *) {
+        background-color: #102447;
+        border-color: rgba(148, 163, 184, 0.22);
+        color: #e2e8f0;
+    }
+
     /* Dock en bas sur mobile */
     @media (max-width: 780px) {
         .tb-sidebar {
