@@ -881,6 +881,7 @@
             max-height: 66vh;
         }
         .tbl-card.no-pag { border-radius: 0 0 18px 18px; }
+        .tbl-card.is-loading { opacity: 0.45; pointer-events: none; }
 
         table {
             width: 100%;
@@ -1819,7 +1820,7 @@
                 </div>
 
                 @if($spec['editable'])
-                    <select class="s-select" name="st" aria-label="Filtrer par statut" onchange="this.form.submit()">
+                    <select class="s-select" name="st" aria-label="Filtrer par statut" onchange="this.form.requestSubmit()">
                         <option value="">Tous les statuts</option>
                         <option value="none" @selected($st === 'none')>Sans commentaire</option>
                         <option value="valide" @selected($st === 'valide')>Validé</option>
@@ -2136,6 +2137,10 @@
     let dirtyDelta = 0;
     const rowHooks = [];
     let mountAllChunks = () => {};
+    let setupChunks = () => {};
+    const swapReset = [];
+    const swapDone = [];
+    let swapGuard = () => true;
 
     const cleanMoney = (v) => {
         const r = Math.round(Number(v || 0) * 100) / 100;
@@ -2511,7 +2516,7 @@
         const getParams = () => new URLSearchParams(location.search);
         const navigateWith = (params) => {
             params.delete('page');
-            location.href = location.pathname + '?' + params.toString();
+            softNavigate(location.pathname + '?' + params.toString());
         };
 
         let filterReqId = 0;
@@ -2645,9 +2650,11 @@
             }
         });
 
-        (function renderChips() {
+        function renderChips() {
             const bar = document.getElementById('chipBar');
             if (!bar) return;
+            bar.classList.remove('show');
+            bar.innerHTML = '';
             const params = getParams();
             const items = [];
             const sels = {};
@@ -2702,7 +2709,22 @@
                 navigateWith(next);
             });
             bar.appendChild(clearAll);
-        })();
+        }
+        renderChips();
+
+        const syncFilterButtons = () => {
+            const params = getParams();
+            ths.forEach((th) => {
+                const btn = th.querySelector('.th-f');
+                const col = th.dataset.col;
+                if (!btn || !col) return;
+                btn.classList.toggle('on', params.has(`flt[${col}]`) || params.has(`sel[${col}][]`));
+            });
+        };
+        swapDone.push(() => {
+            renderChips();
+            syncFilterButtons();
+        });
 
         rowHooks.push((trs) => {
             if (indexed) trs.forEach(indexRow);
@@ -2950,6 +2972,17 @@
             if (tr.matches && tr.matches('tr[data-id]')) initRow(tr);
         }));
 
+        swapGuard = () => {
+            if (isBatchSaving) return false;
+            return dirtySet.size === 0 || confirm('Des modifications ne sont pas enregistrées. Continuer et les perdre ?');
+        };
+        swapReset.push(() => {
+            dirtySet.clear();
+            rowApi.clear();
+            refreshDirtyState(false);
+            setGlobalStatus('', '');
+        });
+
         const origSaveIcon = saveAllBtn ? saveAllBtn.querySelector('i') : null;
         const origSaveLabel = saveAllBtn ? saveAllBtn.querySelector('.save-label') : null;
 
@@ -3179,6 +3212,10 @@
             }
 
             updateSelectionUI();
+            swapDone.push(() => {
+                lastClickedChk = null;
+                updateSelectionUI();
+            });
         }
 
         window.addEventListener('beforeunload', (e) => {
@@ -3193,10 +3230,10 @@
     /*  4. Chargement progressif des lignes (jusqu'à 5000 lignes fluides) */
     /* ------------------------------------------------------------------ */
     if (table) {
-        const chunks = Array.from(table.querySelectorAll('template.row-chunk'));
         const scroller = table.closest('.tbl-card');
         const tbody = table.tBodies[0];
-        if (chunks.length && scroller && tbody) {
+        if (scroller && tbody) {
+            let chunks = [];
             let next = 0;
             const mountNextChunk = () => {
                 if (next >= chunks.length) return false;
@@ -3219,11 +3256,128 @@
             mountAllChunks = () => {
                 while (mountNextChunk()) {}
             };
+            setupChunks = () => {
+                chunks = Array.from(tbody.querySelectorAll('template.row-chunk'));
+                next = 0;
+                scroller.scrollTop = 0;
+                loadMore();
+            };
             scroller.addEventListener('scroll', loadMore, { passive: true });
             window.addEventListener('resize', loadMore);
-            loadMore();
+            setupChunks();
         }
     }
+
+    /* ------------------------------------------------------------------ */
+    /*  5. Navigation douce : seul le tableau est rechargé (filtres,      */
+    /*     recherche, statut, pagination) sans recharger toute la page    */
+    /* ------------------------------------------------------------------ */
+    let navCtl = null;
+
+    async function softNavigate(url, push = true) {
+        const tbl = document.getElementById('penTable');
+        if (!tbl) { location.href = url; return; }
+        if (!swapGuard()) return;
+
+        const body = tbl.tBodies[0];
+        const wrap = tbl.closest('.tbl-card');
+        if (navCtl) navCtl.abort();
+        const ctl = new AbortController();
+        navCtl = ctl;
+        if (wrap) wrap.classList.add('is-loading');
+
+        let doc = null;
+        try {
+            const res = await fetch(url, {
+                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                signal: ctl.signal,
+            });
+            if (!res.ok || res.redirected) throw new Error('fallback');
+            doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            if (!doc.getElementById('penTable')) throw new Error('fallback');
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            location.href = url;
+            return;
+        }
+        if (navCtl !== ctl) return;
+        navCtl = null;
+
+        try {
+            const newBody = doc.getElementById('penTable').tBodies[0];
+            body.replaceChildren(...Array.from(newBody.childNodes));
+
+            const oldPag = document.querySelector('.main-panel .pag-bar');
+            const newPag = doc.querySelector('.main-panel .pag-bar');
+            if (oldPag && newPag) oldPag.replaceWith(newPag);
+
+            const tf = document.querySelector('form.panel-toolbar');
+            const ntf = doc.querySelector('form.panel-toolbar');
+            if (tf && ntf) {
+                tf.querySelectorAll('input[type=hidden]').forEach((i) => {
+                    if (/^(flt|sel)\[/.test(i.name)) i.remove();
+                });
+                const anchor = tf.querySelector('.s-input-wrap');
+                ntf.querySelectorAll('input[type=hidden]').forEach((i) => {
+                    if (/^(flt|sel)\[/.test(i.name)) tf.insertBefore(i, anchor);
+                });
+                const q = tf.querySelector('input[name="q"]');
+                const nq = ntf.querySelector('input[name="q"]');
+                if (q && nq) q.value = nq.value;
+                const st = tf.querySelector('select[name="st"]');
+                const nst = ntf.querySelector('select[name="st"]');
+                if (st && nst) st.value = nst.value;
+                const oldReset = tf.querySelector(':scope > a.btn');
+                const newReset = ntf.querySelector(':scope > a.btn');
+                if (oldReset) oldReset.remove();
+                if (newReset) tf.appendChild(newReset);
+            }
+
+            let count = body.querySelectorAll('tr[data-id]').length;
+            body.querySelectorAll('template.row-chunk').forEach((t) => {
+                count += t.content.querySelectorAll('tr[data-id]').length;
+            });
+            CFG.totalPageRows = count;
+
+            if (push) history.pushState(null, '', url);
+
+            swapReset.forEach((fn) => fn());
+            setupChunks();
+            const firstRows = Array.from(body.children).filter((el) => el.tagName === 'TR');
+            rowHooks.forEach((hook) => hook(firstRows));
+            swapDone.forEach((fn) => fn());
+        } catch (err) {
+            location.href = url;
+            return;
+        }
+
+        if (wrap) wrap.classList.remove('is-loading');
+    }
+
+    document.addEventListener('submit', (e) => {
+        const f = e.target;
+        if (!f || !f.matches || !f.matches('form.panel-toolbar')) return;
+        if (!document.getElementById('penTable')) return;
+        e.preventDefault();
+        const params = new URLSearchParams(new FormData(f));
+        params.delete('page');
+        softNavigate(location.pathname + '?' + params.toString());
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const a = e.target.closest('.main-panel .pag-bar a.pg-btn, form.panel-toolbar > a.btn');
+        if (!a || !document.getElementById('penTable')) return;
+        const u = new URL(a.href, location.href);
+        if (u.origin !== location.origin) return;
+        e.preventDefault();
+        softNavigate(u.pathname + u.search);
+    });
+
+    window.addEventListener('popstate', () => {
+        softNavigate(location.pathname + location.search, false);
+    });
 })();
 </script>
 </body>
