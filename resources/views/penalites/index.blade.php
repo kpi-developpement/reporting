@@ -326,7 +326,8 @@
         }
         .imp-label i { color: var(--blue); }
         .imp-card input[type=file],
-        .imp-card input[type=month] {
+        .imp-card input[type=month],
+        .imp-card select {
             height: 35px;
             padding: 4px 10px;
             border-radius: 9px;
@@ -336,6 +337,13 @@
             font-family: inherit;
             font-size: 12.5px;
             font-weight: 600;
+            outline: none;
+        }
+        .imp-card select:focus,
+        .imp-card input[type=month]:focus {
+            border-color: var(--blue);
+            background: var(--white);
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
         }
         .imp-hint { margin-left: auto; font-size: 12px; color: var(--ink-400); }
 
@@ -513,7 +521,7 @@
         }
         .s-actions form { margin: 0; }
 
-        /* Dropdowns (Export / Colonnes) */
+        /* Dropdowns (Export / Colonnes / Supprimer) */
         .exp { position: relative; }
         .exp summary { list-style: none; }
         .exp summary::-webkit-details-marker { display: none; }
@@ -532,18 +540,29 @@
             box-shadow: var(--shadow-pop);
         }
         .exp-menu.left { left: 0; right: auto; }
-        .exp-menu a {
+        .exp-menu a,
+        .exp-menu button.exp-item {
             display: block;
+            width: 100%;
+            text-align: left;
+            border: 0;
+            background: transparent;
             padding: 9px 11px;
             border-radius: 8px;
             color: var(--ink-900);
             text-decoration: none;
+            font-family: inherit;
             font-size: 12.5px;
             font-weight: 700;
+            cursor: pointer;
             transition: background 0.14s ease, color 0.14s ease;
         }
-        .exp-menu a:hover { background: var(--blue-50); color: var(--blue); }
-        .exp-menu a i { width: 18px; color: var(--blue); }
+        .exp-menu a:hover,
+        .exp-menu button.exp-item:hover { background: var(--blue-50); color: var(--blue); }
+        .exp-menu a i,
+        .exp-menu button.exp-item i { width: 18px; color: var(--blue); }
+        .exp-menu button.exp-item.danger i { color: var(--rose); }
+        .exp-menu button.exp-item.danger:hover { background: var(--rose-soft); color: var(--rose); }
         .exp-menu small {
             display: block;
             margin: 2px 0 0 18px;
@@ -1037,6 +1056,15 @@
             text-align: right;
         }
         tbody tr:hover td.num-final { background: #fef6d4; }
+        td.num-fin {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #065f46;
+            background: #ecfdf5;
+            text-align: right;
+        }
+        tbody tr:hover td.num-fin { background: #d1fae5; }
         td.q { color: #94a3b8; text-align: center; font-weight: 700; }
         td.cm-cell {
             min-width: 350px;
@@ -1120,6 +1148,30 @@
         .cm-state.saving { opacity: 1; color: var(--blue); }
         .cm-state.saved { opacity: 1; color: var(--green); }
         .cm-state.error { opacity: 1; color: var(--rose); }
+
+        td.etat-cell { min-width: 130px; overflow: visible; padding: 6px 10px; }
+        .etat-sel {
+            width: 100%;
+            height: 30px;
+            padding: 0 8px;
+            border: 1px solid var(--line-strong);
+            border-radius: 8px;
+            background: var(--white);
+            color: var(--ink-900);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .etat-sel:disabled { background: #f3f6fb; color: var(--ink-400); cursor: default; }
+        .etat-sel.et-accepte { background: #e6f7f1; border-color: var(--green-line); color: var(--green); }
+        .etat-sel.et-refuse { background: var(--rose-soft); border-color: var(--rose-line); color: var(--rose); }
+        td.num-part {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            color: var(--blue);
+            text-align: right;
+        }
 
         /* Column filter popover */
         #fpop {
@@ -1568,6 +1620,7 @@
     $otherEntreprise = $entreprise === 'kyntus' ? 'tisseo' : 'kyntus';
     $otherLabel = $otherEntreprise === 'tisseo' ? 'TISSEO' : 'KYNTUS';
     $commentColLabel = $commentColLabel ?? ('Commentaire ' . $entrepriseLabel);
+    $montantCoLabel = $montantCoLabel ?? ('Montant ' . $entrepriseLabel);
     $perPage = (int) ($perPage ?? 5000);
     $activeFlt = $activeFlt ?? [];
     $activeSel = $activeSel ?? [];
@@ -1668,10 +1721,21 @@
             <input type="file" name="file" accept=".xlsx" required>
             <label class="imp-label">
                 Mois (auto si vide) :
-                <input type="month" name="mois" value="{{ $selectedMois }}">
+                <input type="month" name="mois" value="{{ old('mois', $selectedMois) }}">
+            </label>
+            <label class="imp-label">
+                Cible :
+                <select name="target_sheet" id="impTargetSheet" aria-label="Feuille à importer ou remplacer">
+                    <option value="">Tout le fichier (toutes les feuilles)</option>
+                    @foreach($sheets as $k => $s)
+                        <option value="{{ $k }}" @selected(old('target_sheet') === $k)>
+                            Uniquement : {{ $s['label'] }}
+                        </option>
+                    @endforeach
+                </select>
             </label>
             <button class="btn btn-navy" type="submit"><i class="fa-solid fa-upload"></i> Importer</button>
-            <span class="imp-hint">Réimporter un mois le remplace en conservant les commentaires déjà saisis.</span>
+            <span class="imp-hint" id="impHint">Réimporter un mois ou une seule feuille conserve les commentaires déjà saisis.</span>
         </form>
     @endif
 
@@ -1743,16 +1807,43 @@
                     </details>
 
                     @if($isAdmin)
-                        <form method="POST"
-                              action="{{ route('penalites.destroy', ['batch' => $batch->id, 'entreprise' => $entreprise]) }}"
-                              onsubmit="return confirm('Supprimer toutes les pénalités de ce mois ?');">
-                            @csrf
-                            @method('DELETE')
-                            <input type="hidden" name="entreprise" value="{{ $entreprise }}">
-                            <button class="btn btn-danger btn-sm" type="submit">
-                                <i class="fa-solid fa-trash"></i> Supprimer
-                            </button>
-                        </form>
+                        <button type="button" class="btn btn-soft btn-sm" id="openImpSheet" title="Remplacer uniquement la feuille {{ $spec['label'] }}">
+                            <i class="fa-solid fa-arrows-rotate"></i> Remplacer feuille
+                        </button>
+
+                        <details class="exp">
+                            <summary class="btn btn-danger btn-sm">
+                                <i class="fa-solid fa-trash"></i> Supprimer <i class="fa-solid fa-chevron-down" style="font-size:9px;"></i>
+                            </summary>
+                            <div class="exp-menu">
+                                <form method="POST"
+                                      action="{{ route('penalites.destroy', ['batch' => $batch->id, 'entreprise' => $entreprise]) }}"
+                                      onsubmit="return confirm('Supprimer uniquement la feuille « {{ addslashes($spec['label']) }} » ? Les autres feuilles du mois seront conservées.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="entreprise" value="{{ $entreprise }}">
+                                    <input type="hidden" name="sheet" value="{{ $sheetKey }}">
+                                    <button class="exp-item danger" type="submit">
+                                        <i class="fa-regular fa-file-excel"></i> Cette feuille seulement
+                                        <small>{{ $spec['label'] }} uniquement</small>
+                                    </button>
+                                </form>
+
+                                <div class="col-sep"></div>
+
+                                <form method="POST"
+                                      action="{{ route('penalites.destroy', ['batch' => $batch->id, 'entreprise' => $entreprise]) }}"
+                                      onsubmit="return confirm('Supprimer toutes les pénalités de ce mois ?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="entreprise" value="{{ $entreprise }}">
+                                    <button class="exp-item danger" type="submit">
+                                        <i class="fa-solid fa-trash-can"></i> Tout le mois
+                                        <small>{{ $selectedMoisLabel }} ({{ count($sheets) }} feuilles)</small>
+                                    </button>
+                                </form>
+                            </div>
+                        </details>
                     @endif
                 </div>
             </article>
@@ -1868,6 +1959,13 @@
                             <option value="__clear__">— (effacer le statut)</option>
                         </select>
 
+                        <select id="bulkEtat" aria-label="Etat final à appliquer">
+                            <option value="__keep__">Etat final : ne pas changer</option>
+                            <option value="accepte">Accepté</option>
+                            <option value="refuse">Refusé</option>
+                            <option value="__clear__">— (en attente)</option>
+                        </select>
+
                         <input type="text" id="bulkNote" placeholder="Commentaire à appliquer aux {{ $bulkTargetText }} filtrées / cochées…" aria-label="Commentaire en masse">
 
                         <label class="bulk-clear-lbl" title="Cocher uniquement si vous voulez vider les commentaires existants quand le champ est vide">
@@ -1928,7 +2026,12 @@
                         if ($showEpsCol) {
                             $allCols[] = 'EPS';
                         }
+                        $allCols[] = $montantCoLabel;
+                        $allCols[] = 'Etat final';
                         $allCols[] = 'Montant final';
+                        if (!empty($hasPartner)) {
+                            $allCols[] = 'Prix partenaire';
+                        }
                     }
                     $firstChunk = 200;
                     $chunkSize = 300;
@@ -1955,7 +2058,10 @@
                                             $cn === 'Montant' => 'hl-green',
                                             $cn === $commentColLabel => 'hl-amber th-cm',
                                             $cn === 'EPS' => 'hl-purple th-eps',
-                                            $cn === 'Montant final' => 'hl-amber',
+                                            $cn === $montantCoLabel => 'hl-amber',
+                                            $cn === 'Montant final' => 'hl-green',
+                                            $cn === 'Etat final' => 'hl-purple',
+                                            $cn === 'Prix partenaire' => 'hl-blue',
                                             array_key_exists($cn, $spec['export_cols'] ?? []) => 'hl-blue',
                                             default => '',
                                         };
@@ -1993,8 +2099,9 @@
                                     }
                                     $noteValue = $r->statut ? $note : (string) ($r->commentaire ?? '');
                                     $baseMontant = (float) ($r->montant ?? 0);
+                                    $mkDisplay = $r->statut === 'contestable' ? 0.0 : $baseMontant;
                                     $finalDisplay = $r->montant_final_display
-                                        ?? ($r->statut === 'contestable' ? 0.0 : ($r->montant_final !== null ? (float) $r->montant_final : $baseMontant));
+                                        ?? ($r->statut === 'contestable' ? ($r->etat_final === 'refuse' ? $baseMontant : 0.0) : ($r->montant_final !== null ? (float) $r->montant_final : $baseMontant));
                                     $baseNonContestable = ($r->statut !== 'contestable' && $r->montant_final !== null)
                                         ? (float) $r->montant_final
                                         : $baseMontant;
@@ -2047,7 +2154,21 @@
                                                 <input class="eps-inp" type="text" value="{{ $epsValue }}" placeholder="EPS…" {{ $isAdmin ? '' : 'readonly' }} aria-label="EPS">
                                             </td>
                                         @endif
-                                        <td class="num-final mf">{{ $fmt($finalDisplay) }} €</td>
+                                        <td class="num-final mk">{{ $fmt($mkDisplay) }} €</td>
+                                        <td class="etat-cell">
+                                            <select class="etat-sel {{ $r->etat_final ? 'et-' . $r->etat_final : '' }}" {{ $isAdmin ? '' : 'disabled' }} aria-label="Etat final">
+                                                <option value="">—</option>
+                                                <option value="accepte" @selected($r->etat_final === 'accepte')>Accepté</option>
+                                                <option value="refuse" @selected($r->etat_final === 'refuse')>Refusé</option>
+                                            </select>
+                                        </td>
+                                        <td class="num-fin mf">{{ $fmt($finalDisplay) }} €</td>
+                                        @if(!empty($hasPartner))
+                                            @php
+                                                $prix = (float) $finalDisplay == 0.0 ? 0 : $r->prix_base;
+                                            @endphp
+                                            <td class="num-part pp" data-prix="{{ $r->prix_base }}">{{ $prix === null ? '—' : $fmt($prix) . ' €' }}</td>
+                                        @endif
                                     @endif
                                 </tr>
                                 @if($lazy && $loop->last)
@@ -2244,7 +2365,10 @@
     const periodWrap = document.getElementById('periodWrap');
     const periodBtn = document.getElementById('periodBtn');
     const openImp = document.getElementById('openImp');
+    const openImpSheet = document.getElementById('openImpSheet');
     const impCard = document.getElementById('impCard');
+    const impTargetSheet = document.getElementById('impTargetSheet');
+    const impHint = document.getElementById('impHint');
     const fpop = document.getElementById('fpop');
     const catSelect = document.getElementById('catMetricSelect');
     const catNetVal = document.getElementById('catNetVal');
@@ -2253,6 +2377,16 @@
     const kpiTotalValWrap = document.getElementById('kpiTotalValWrap');
     const kpiCatCard = document.getElementById('kpiCatCard');
     const kpiCatValWrap = document.getElementById('kpiCatValWrap');
+
+    function updateImpHint() {
+        if (!impHint || !impTargetSheet) return;
+        if (impTargetSheet.value) {
+            const label = impTargetSheet.options[impTargetSheet.selectedIndex]?.text.replace(/^Uniquement\s*:\s*/i, '') || '';
+            impHint.textContent = `Seule la feuille « ${label} » sera remplacée (les autres feuilles et commentaires sont conservés).`;
+        } else {
+            impHint.textContent = 'Réimporter un mois ou une seule feuille conserve les commentaires déjà saisis.';
+        }
+    }
 
     function renderCatMetric(animate = false) {
         if (!catSelect || !catNetVal || !catLinesVal) return;
@@ -2294,6 +2428,22 @@
 
     if (openImp && impCard) {
         openImp.addEventListener('click', () => impCard.classList.toggle('show'));
+    }
+
+    if (openImpSheet && impCard && impTargetSheet) {
+        openImpSheet.addEventListener('click', () => {
+            impTargetSheet.value = CFG.sheet;
+            updateImpHint();
+            impCard.classList.add('show');
+            impCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const fileInput = impCard.querySelector('input[type="file"]');
+            if (fileInput) fileInput.focus();
+        });
+    }
+
+    if (impTargetSheet) {
+        impTargetSheet.addEventListener('change', updateImpHint);
+        updateImpHint();
     }
 
     document.addEventListener('click', (e) => {
@@ -2821,6 +2971,9 @@
             const epsInp = tr.querySelector('.eps-inp');
             const stateEl = tr.querySelector('.cm-state');
             const mfCell = tr.querySelector('.mf');
+            const mkCell = tr.querySelector('.mk');
+            const etatSel = tr.querySelector('.etat-sel');
+            const ppCell = tr.querySelector('.pp');
             if (!sel || !note) return;
 
             let baseNonContestable = Number(tr.dataset.montant || 0);
@@ -2829,10 +2982,21 @@
             let savedStatut = sel.value;
             let savedNote = note.value;
             let savedEps = epsInp ? epsInp.value : '';
+            let savedEtat = etatSel ? etatSel.value : '';
 
-            const previewFinal = () => (sel.value === 'contestable' ? 0 : baseNonContestable);
+            const previewFinal = () => (
+                sel.value === 'contestable' && (!etatSel || etatSel.value !== 'refuse') ? 0 : baseNonContestable
+            );
+            const partnerText = (final) => {
+                if (final === 0) return `${fmtNum(0)} €`;
+                const prix = ppCell ? ppCell.dataset.prix : '';
+                return prix === '' ? '—' : `${fmtNum(prix)} €`;
+            };
 
             const syncRow = (animateAmount = false, skipGlobalRefresh = false) => {
+                if (etatSel) {
+                    etatSel.className = 'etat-sel' + (etatSel.value ? ` et-${etatSel.value}` : '');
+                }
                 const nextPreview = cleanMoney(previewFinal());
                 const amountChanged = Math.abs(nextPreview - lastPreview) >= 0.005;
                 lastPreview = nextPreview;
@@ -2844,7 +3008,10 @@
                         fxFlash(mfCell, 'fx-mf-flash', 680);
                     }
                 }
+                if (mkCell) mkCell.textContent = `${fmtNum(sel.value === 'contestable' ? 0 : baseNonContestable)} €`;
+                if (ppCell) ppCell.textContent = partnerText(nextPreview);
                 const isDirty = sel.value !== savedStatut
+                    || (etatSel ? etatSel.value !== savedEtat : false)
                     || note.value !== savedNote
                     || (epsInp ? epsInp.value !== savedEps : false);
                 tr.classList.toggle('is-dirty', isDirty);
@@ -2862,12 +3029,14 @@
                     note: note.value,
                 };
                 if (epsInp) payload.eps = epsInp.value;
+                if (etatSel) payload.etat_final = etatSel.value || null;
                 return payload;
             };
 
             const commitSaved = (submitted, serverFinal, flashRow = true) => {
                 savedStatut = submitted.statut || '';
                 savedNote = submitted.note;
+                savedEtat = submitted.etat_final || '';
                 if (epsInp && Object.prototype.hasOwnProperty.call(submitted, 'eps')) {
                     savedEps = submitted.eps;
                 }
@@ -2879,7 +3048,7 @@
                     tr.dataset.montant = String(baseNonContestable);
                     tr.dataset.final = String(savedFinal);
                 } else {
-                    savedFinal = savedStatut === 'contestable' ? 0 : baseNonContestable;
+                    savedFinal = savedStatut === 'contestable' && savedEtat !== 'refuse' ? 0 : baseNonContestable;
                 }
                 setRowState(stateEl, 'saved');
                 syncRow(false, true);
@@ -2888,7 +3057,8 @@
 
             const saveRow = () => {
                 const epsChanged = epsInp ? epsInp.value !== savedEps : false;
-                if (sel.value === savedStatut && note.value === savedNote && !epsChanged) {
+                const etatChanged = etatSel ? etatSel.value !== savedEtat : false;
+                if (sel.value === savedStatut && note.value === savedNote && !epsChanged && !etatChanged) {
                     return Promise.resolve(true);
                 }
 
@@ -2925,13 +3095,17 @@
                 sel.value = savedStatut;
                 note.value = savedNote;
                 if (epsInp) epsInp.value = savedEps;
+                if (etatSel) etatSel.value = savedEtat;
                 syncRow(true);
             };
 
-            const applyBulk = (statutMode, noteVal, shouldSetNote) => {
+            const applyBulk = (statutMode, noteVal, shouldSetNote, etatMode) => {
                 if (statutMode === '__clear__') sel.value = '';
                 else if (statutMode !== '__keep__') sel.value = statutMode;
                 if (shouldSetNote) note.value = noteVal;
+                if (etatSel && etatMode !== '__keep__') {
+                    etatSel.value = etatMode === '__clear__' ? '' : etatMode;
+                }
                 syncRow(false, true);
             };
 
@@ -2950,6 +3124,7 @@
                 fxFlash(sel, 'fx-st-pop', 320);
             });
             note.addEventListener('input', () => syncRow(false));
+            if (etatSel) etatSel.addEventListener('change', () => syncRow(true));
             note.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
@@ -3087,6 +3262,7 @@
             const chkAll = document.getElementById('chkAllRows');
             const bulkStatut = document.getElementById('bulkStatut');
             const bulkNote = document.getElementById('bulkNote');
+            const bulkEtat = document.getElementById('bulkEtat');
             const bulkClearNote = document.getElementById('bulkClearNote');
             const bulkApplyBtn = document.getElementById('bulkApplyBtn');
             const bulkApplyLbl = document.getElementById('bulkApplyLbl');
@@ -3162,8 +3338,9 @@
                 const noteVal = bulkNote ? bulkNote.value.trim() : '';
                 const clearIfEmpty = bulkClearNote ? bulkClearNote.checked : false;
                 const shouldSetNote = noteVal !== '' || clearIfEmpty;
+                const etatMode = bulkEtat ? bulkEtat.value : '__keep__';
 
-                if (statutMode === '__keep__' && !shouldSetNote) {
+                if (statutMode === '__keep__' && !shouldSetNote && etatMode === '__keep__') {
                     fxToast('Choisissez un statut ou saisissez un commentaire à appliquer', 'err');
                     if (bulkNote) bulkNote.focus();
                     return;
@@ -3184,7 +3361,7 @@
 
                 targets.forEach((tr) => {
                     const api = rowApi.get(tr);
-                    if (api) api.applyBulk(statutMode, noteVal, shouldSetNote);
+                    if (api) api.applyBulk(statutMode, noteVal, shouldSetNote, etatMode);
                 });
 
                 refreshDirtyState(true);
