@@ -50,6 +50,12 @@ class PenaliteController extends Controller
         'expertises' => ['150.00' => 200],
     ];
 
+    /** Surcharges « Prix partenaire » spécifiques à TISSEO (Check-voisinage & Coupures). */
+    public const PARTNER_PRICES_TISSEO = [
+        'check'    => ['60.00' => 90, '70.00' => 90],
+        'coupures' => ['60.00' => 90, '70.00' => 90],
+    ];
+
     /** Audits : prix par intervention. Une critique prime sur les majeures. */
     private const AUDIT_PRICE_CRITIQUE = 150;
     private const AUDIT_PRICE_MAJEURES = [3 => 100, 2 => 50, 1 => 30]; // 3 = « 3 et plus »
@@ -238,10 +244,10 @@ class PenaliteController extends Controller
                 report($e);
                 $rows = $this->phpFilteredPage($baseQuery, $spec, $company, $activeFlt, $activeSel, $perPage, $request);
             }
-            $rows->getCollection()->transform(function ($r) {
+            $rows->getCollection()->transform(function ($r) use ($company) {
                 $r->d = json_decode((string) $r->data, true) ?: [];
                 // Prix partenaire si le montant initial est retenu.
-                $r->prix_base = $this->partnerPrice($r->sheet, (float) $r->montant, $r->d);
+                $r->prix_base = $this->partnerPrice($r->sheet, (float) $r->montant, $r->d, $company);
                 return $r;
             });
         }
@@ -451,7 +457,7 @@ class PenaliteController extends Controller
                 $raw = $r->{$selectCol};
                 $val = $raw === null ? '' : (string) $raw;
                 if ($col === 'Prix partenaire') {
-                    $val = $this->partnerPriceText($sheetKey, $raw, json_decode((string) $r->data, true) ?: []);
+                    $val = $this->partnerPriceText($sheetKey, $raw, json_decode((string) $r->data, true) ?: [], $company);
                 }
                 if ($isCo) {
                     $val = $this->montantCoText($r->statut ?? null, $raw);
@@ -1015,7 +1021,7 @@ class PenaliteController extends Controller
                 ->where('batch_id', $batch)
                 ->where('sheet', $k)
                 ->orderBy('row_number')
-                ->chunk(1000, function ($rows) use ($writer, $labels, $spec, $includeEps, $k) {
+                ->chunk(1000, function ($rows) use ($writer, $labels, $spec, $includeEps, $k, $company) {
                     foreach ($rows as $r) {
                         $d = json_decode((string) $r->data, true) ?: [];
                         $line = [];
@@ -1045,7 +1051,7 @@ class PenaliteController extends Controller
                             $line[] = match ($r->etat_final) { 'accepte' => 'Accepté', 'refuse' => 'Refusé', default => '' };
                             $line[] = $r->montant_final === null ? '' : (float) $r->montant_final;
                             if ($this->hasPartnerPrice($k)) {
-                                $prix = $this->partnerPriceText($k, $r->montant_final, $d);
+                                $prix = $this->partnerPriceText($k, $r->montant_final, $d, $company);
                                 $line[] = $prix === '' ? '' : (float) $prix;
                             }
                         }
@@ -1213,8 +1219,19 @@ class PenaliteController extends Controller
         return $sheetKey === 'audits' || isset(self::PARTNER_PRICES[$sheetKey]);
     }
 
+    /** Grille effective selon l'entreprise et la feuille. */
+    private function partnerPriceGrid(string $sheetKey, string $company = 'kyntus'): array
+    {
+        $grid = self::PARTNER_PRICES[$sheetKey] ?? [];
+        if (strtolower($company) === 'tisseo' && isset(self::PARTNER_PRICES_TISSEO[$sheetKey])) {
+            $grid = array_replace($grid, self::PARTNER_PRICES_TISSEO[$sheetKey]);
+        }
+
+        return $grid;
+    }
+
     /** Prix partenaire quand le montant initial est retenu ; null si inconnu. */
-    private function partnerPrice(string $sheetKey, float $montant, array $data): ?float
+    private function partnerPrice(string $sheetKey, float $montant, array $data, string $company = 'kyntus'): ?float
     {
         if ($sheetKey === 'audits') {
             $crit = str_replace(',', '.', trim((string) ($data['nb_critiques'] ?? '')));
@@ -1230,13 +1247,14 @@ class PenaliteController extends Controller
             return 0.0;
         }
 
-        $prix = self::PARTNER_PRICES[$sheetKey][number_format($montant, 2, '.', '')] ?? null;
+        $grid = $this->partnerPriceGrid($sheetKey, $company);
+        $prix = $grid[number_format($montant, 2, '.', '')] ?? null;
 
         return $prix === null ? null : (float) $prix;
     }
 
     /** Prix partenaire affiché (« 90.00 ») selon le montant final ; vide si inconnu. */
-    private function partnerPriceText(string $sheetKey, $montantFinal, array $data): string
+    private function partnerPriceText(string $sheetKey, $montantFinal, array $data, string $company = 'kyntus'): string
     {
         if ($montantFinal === null || !$this->hasPartnerPrice($sheetKey)) {
             return '';
@@ -1245,12 +1263,12 @@ class PenaliteController extends Controller
         if (round((float) $montantFinal, 2) == 0.0) {
             return '0.00';
         }
-        $prix = $this->partnerPrice($sheetKey, (float) $montantFinal, $data);
+        $prix = $this->partnerPrice($sheetKey, (float) $montantFinal, $data, $company);
 
         return $prix === null ? '' : number_format($prix, 2, '.', '');
     }
 
-    private function partnerPriceSql(string $sheetKey): string
+    private function partnerPriceSql(string $sheetKey, string $company = 'kyntus'): string
     {
         $sql = "CASE WHEN `montant_final` = 0 THEN '0.00'";
 
@@ -1259,13 +1277,13 @@ class PenaliteController extends Controller
                 . $this->jsonPathLiteral($label) . ")), ''), ',', '.') AS DECIMAL(10,2))";
             $sql .= ' WHEN ' . $num('nb_critiques') . " > 0 THEN '" . number_format(self::AUDIT_PRICE_CRITIQUE, 2, '.', '') . "'";
             foreach (self::AUDIT_PRICE_MAJEURES as $min => $prix) {
-                $sql .= ' WHEN ' . $num('nb_majeures') . " >= {$min} THEN '" . number_format($prix, 2, '.', '') . "'";
+                $sql .= ' WHEN ' . $num('nb_majeures') . " >= {$min} THEN '" . number_format((float) $prix, 2, '.', '') . "'";
             }
 
             return $sql . " ELSE '0.00' END";
         }
 
-        foreach (self::PARTNER_PRICES[$sheetKey] as $montant => $prix) {
+        foreach ($this->partnerPriceGrid($sheetKey, $company) as $montant => $prix) {
             $sql .= ' WHEN `montant_final` = ' . $montant . " THEN '" . number_format((float) $prix, 2, '.', '') . "'";
         }
 
@@ -1351,7 +1369,7 @@ class PenaliteController extends Controller
             $map['Etat final'] = ['`etat_final`', []];
             $sheetKey = array_search($spec, self::SHEETS, true);
             if ($this->hasPartnerPrice((string) $sheetKey)) {
-                $map['Prix partenaire'] = [$this->partnerPriceSql($sheetKey), []];
+                $map['Prix partenaire'] = [$this->partnerPriceSql($sheetKey, $company), []];
             }
         }
         return $map;
@@ -1385,12 +1403,12 @@ class PenaliteController extends Controller
         }
 
         $coLabels = $this->montantCoLabels($company);
-        $cell = function ($r, array $d, string $col) use ($direct, $coLabels): string {
+        $cell = function ($r, array $d, string $col) use ($direct, $coLabels, $company): string {
             if (in_array($col, $coLabels, true)) {
                 return $this->montantCoText($r->statut ?? null, $r->montant);
             }
             if ($col === 'Prix partenaire') {
-                return $this->partnerPriceText($r->sheet, $r->montant_final, $d);
+                return $this->partnerPriceText($r->sheet, $r->montant_final, $d, $company);
             }
             $v = isset($direct[$col]) ? ($r->{$direct[$col]} ?? null) : ($d[$col] ?? null);
 
@@ -2406,7 +2424,7 @@ class PenaliteController extends Controller
             $assign('motifContestation', fn ($i, $st) => $this->keywordRatio($st, ['autre', 'client retabli', 'pm en mauvais', 'changement', 'erreur', 'bug', 'resiliation', 'aucun', 'technicien au pm']), 0.35);
 
             if ($idxMontant === null) {
-                $idxMontant = $pick('Montant', fn ($i, $st) => $this->gridScore($st, [0, 68, 150, 300], [68, 150, 300]), 0.85);
+                $idxMontant = $pick('Montant', fn ($i, $st) => $this->gridScore($st, [0, 60, 68, 70, 150, 300], [60, 68, 70, 150, 300]), 0.85);
             }
 
             $assign('departement', fn ($i, $st) => ($st['uniq'] >= 2 && ($st['median'] ?? 0) >= 15) ? $st['dept'] : 0.0, 0.8);
@@ -2482,7 +2500,7 @@ class PenaliteController extends Controller
             $assign('Taux_coupure', fn ($i, $st) => ($st['num_ratio'] >= 0.9) ? $st['dec_ratio'] : 0.0, 0.45);
 
             if ($idxMontant === null) {
-                $idxMontant = $pick('Montant', fn ($i, $st) => $this->gridScore($st, [0, 68, 150, 300], [68, 150, 300]), 0.85);
+                $idxMontant = $pick('Montant', fn ($i, $st) => $this->gridScore($st, [0, 60, 68, 70, 150, 300], [60, 68, 70, 150, 300]), 0.85);
             }
 
             // Vérification mathématique : (Nb_clients_coupes_mois / Nb_rdv_mois) * 100 ≈ Taux_coupure
