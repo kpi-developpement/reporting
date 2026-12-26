@@ -16,6 +16,9 @@ import re
 p='app/Http/Controllers/PenaliteController.php'; s=open(p,encoding='utf8').read()
 s=re.sub(r"(PARTNER_PRICES(?:_B)? = )\[.*?\n    \];",r"\1[];",s,flags=re.S); open(p,'w',encoding='utf8').write(s)
 PY
+# Date du jour figée sur celle du tournage, exemples de montants neutres
+sed -i 's/now()/now()->setDate(2026, 12, 23)/g' app/Http/Controllers/SuiviEtapeController.php
+sed -i 's/162 302,57/1 234,50/; s/3272156,63/12345,60/; s/TRAITEMENT KYN/EN TRAITEMENT/' resources/views/suivi/index.blade.php
 # 2) Courbes dessinées à la densité de la caméra (l'app plafonne à 2)
 sed -i -E 's/Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/(window.devicePixelRatio || 1)/' resources/views/exports/index.blade.php resources/views/utilisateur/components/chart/evolution-chart.js
 # 3) Environnement isolé

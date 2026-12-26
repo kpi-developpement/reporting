@@ -6,13 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import scenes from './scenes.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const [,, name, OUT] = process.argv, BASE = 'http://127.0.0.1:8000', FPS = 60, DT = 1000 / FPS;
+const [,, name, OUT] = process.argv, BASE = 'http://127.0.0.1:8000';
 const def = scenes[name]; if (!def) throw new Error('scène inconnue ' + name);
-const o = { as: 'Nora', vw: 1280, vh: 800, dpr: 3, ...def };
+const o = { as: 'Nora', vw: 1280, vh: 800, dpr: 3, fps: 60, ...def }, FPS = o.fps, DT = 1000 / FPS, [CX, CY, CW, CH] = o.clip || [0, 0, o.vw, o.vh];
 const ease = { lin: t => t, io: t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2, out: t => 1 - Math.pow(1-t, 4), soft: t => t*t*(3-2*t) };
 
 for (const step of o.before || []) execFileSync('php', [path.join(HERE, 'seed.php'), step], { stdio: 'inherit' });
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, env: { ...process.env, LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr_FR' }, args: ['--lang=fr-FR', '--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'] });
 const ctx = await browser.newContext({ viewport: { width: o.vw, height: o.vh }, deviceScaleFactor: o.dpr, locale: 'fr-FR', timezoneId: 'Africa/Casablanca', reducedMotion: 'no-preference' });
 await ctx.addInitScript({ path: path.join(HERE, 'vclock.js') });
 const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
@@ -37,9 +37,10 @@ class S {
   }
   async frame() {
     const st = await page.evaluate(dt => { __vt.step(dt); return scrollY; }, DT);
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false, clip: { x: CX, y: CY + st, width: CW, height: CH, scale: 1 } });
     if (this.ff && !this.ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise(r => this.ff.stdin.once('drain', r));
-    this.log.push([+this.mx.toFixed(1), +this.my.toFixed(1), this.down, st]); this.n++;
+    this.log.push([+(this.mx - CX).toFixed(1), +(this.my - CY).toFixed(1), this.down, st]); this.n++;
+    if (this.n === 1) { const b = Buffer.from(data, 'base64'); console.log('taille', b.readUInt32BE(16), 'x', b.readUInt32BE(20)); }
     if (this.n % 60 === 0) console.log(`${this.n} images, ${((Date.now() - this.t0) / this.n).toFixed(0)} ms/image`);
   }
   async skip(sec) { for (let i = 0; i < sec * FPS; i++) { await page.evaluate(dt => __vt.step(dt), DT); if (i % 6 === 0) await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); } }
@@ -71,5 +72,5 @@ await page.goto(BASE + '/__demo/' + o.as);
 let code = 0;
 try { await o.play(s); } catch (e) { console.log('ERREUR', e.stack || e); code = 1; await page.screenshot({ path: path.join(OUT, name + '-erreur.png') }).catch(() => {}); }
 if (s.ff) { s.ff.stdin.end(); await s.ffDone; }
-fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify({ name, vw: o.vw, vh: o.vh, dpr: o.dpr, fps: FPS, frames: s.n, marks: s.marks, rects: s.rects, log: s.log }));
+fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify({ name, vw: CW, vh: CH, ox: CX, oy: CY, dpr: o.dpr, fps: FPS, frames: s.n, marks: s.marks, rects: s.rects, log: s.log }));
 await browser.close(); console.log(name, s.n, 'images'); process.exit(code);

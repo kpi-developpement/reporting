@@ -5,6 +5,7 @@ const ymid = (s, sel, off = 0) => s.page.evaluate(([q, o]) => { const r = docume
 const ytop = (s, sel, off = 0) => s.page.evaluate(([q, o]) => Math.max(0, scrollY + document.querySelector(q).getBoundingClientRect().top - o), [sel, off]);
 const at = async (s, y) => { await s.page.evaluate(v => scrollTo(0, v), y); };
 
+const SANS_BARRE = '.u-topbar-wrap, .u-topbar-wrap *{visibility:hidden!important}';
 export default {
   // Repérage : une image pleine page de chaque écran
   probe: { dpr: 1.5, async play(s) {
@@ -27,45 +28,47 @@ export default {
     await s.go(.7, { to: await s.center('.btn-import'), arc: -24 });
     // l'écran de chargement est celui de l'app ; l'envoi réel part juste après
     await s.page.evaluate(() => document.getElementById('import-form').addEventListener('submit', e => e.preventDefault()));
-    await s.click(); s.mark('load'); await s.hold(1.6);
-    const nav = s.page.waitForNavigation({ waitUntil: 'load', timeout: 240000 }); await s.page.evaluate(() => { document.getElementById('import-form').submit(); }); await nav; await s.page.evaluate(() => document.fonts.ready); await s.prep(); s.mark('done'); await s.rect('alert', '.alert-bar.success'); await s.rect('sum0', '.summary-card', 0); await s.hold(3.2);
+    await s.click(); s.mark('load'); console.log('clic'); await s.hold(1.6); console.log('envoi');
+    const nav = s.page.waitForNavigation({ waitUntil: 'load', timeout: 240000 }); await s.page.evaluate(() => { document.getElementById('import-form').submit(); }); await nav; console.log('importé'); await s.page.evaluate(() => document.fonts.ready); await s.prep(); s.mark('done'); await s.rect('alert', '.alert-bar.success'); await s.rect('sum0', '.summary-card', 0); await s.hold(3.2);
   } },
 
   // Le tableau de bord s'allume
-  dash: { dpr: 4, async play(s) {
+  dash: { vh: 940, async play(s) {
     await s.open('/exports?' + A); s.start(); await s.hold(1.2);
     for (const [k, q] of [['topbar', '.u-topbar-wrap'], ['band', '.u-band'], ['kpi', '.u-kpi'], ['insight', '.u-bento > :nth-child(2)'], ['pulse', '.u-band__panel'], ['amount', '.u-kpi__amount'], ['donut', '.u-kpi .u-donut']]) await s.rect(k, q);
     await s.hold(2.6); s.mx = 1100; s.my = 620; await s.go(.8, { to: await s.center('.u-pulse__hit', 9), arc: 30 }); s.mark('month'); await s.click(); await s.hold(1.7);
     await s.go(.55, { to: await s.center('.u-pulse__hit', 2), arc: -20 }); s.mark('month'); await s.click(); await s.hold(1.4);
   } },
-  cards: { async play(s) {
+  // Gros plan ralenti : le compteur du total (120 images/s)
+  odo: { dpr: 5, vh: 940, fps: 120, clip: [24, 430, 808, 495], async play(s) { await s.open('/exports?' + A); s.start(); await s.hold(3); } },
+  cards: { css: SANS_BARRE, async play(s) {
     await s.open('/exports?' + A); await s.skip(1.5); await at(s, await ymid(s, '.u-total', 0)); s.start(); await s.hold(.2); for (const i of [0, 1, 2]) await s.rect('c' + i, '.u-total', i);
     await s.hold(1.5); s.mx = 200; s.my = 700; await s.go(.6, { to: await s.center('.u-total__face--front .u-total__flip', 0), arc: 20 }); await s.click(); await s.hold(.35);
     await s.go(.45, { to: await s.center('.u-total__face--front .u-total__flip', 1) }); await s.click(); await s.hold(.2); await s.go(.45, { to: await s.center('.u-total__face--front .u-total__flip', 2) }); await s.click(); await s.hold(1.6);
   } },
-  chart: { dpr: 4, async play(s) {
+  chart: { css: SANS_BARRE, async play(s) {
     await s.open('/exports?' + A); await s.skip(1.2); await at(s, await ymid(s, '.u-evolution', 0)); s.start(); await s.hold(.3); await s.rect('card', '.u-evolution'); await s.rect('stage', '.u-evolution__stage'); await s.hold(2.4);
     const b = s.rects.stage; s.mx = b.x + 60; s.my = b.y + b.height + 60; await s.go(.5, { to: [b.x + 110, b.y + b.height * .55] }); s.mark('hover'); await s.go(2.6, { to: [b.x + b.width - 90, b.y + b.height * .42], e: 'soft' });
     await s.go(.6, { to: await s.center('.u-evolution [data-value="bars"]'), arc: 30 }); await s.click(); await s.hold(1.5);
     await s.go(.35, { to: await s.center('.u-evolution [data-value="cumul"]') }); await s.click(); await s.hold(2);
   } },
-  quality: { async play(s) {
+  quality: { css: SANS_BARRE, async play(s) {
     await s.open('/exports?' + A); await s.skip(1); await at(s, await ymid(s, '.u-heatmap,[data-u-heatmap]', 0)); s.start(); await s.hold(.2); await s.rect('heat', '[data-u-heatmap]'); await s.hold(1.4);
     const b = s.rects.heat; s.mx = b.x + 200; s.my = b.y + b.height + 40; await s.go(.4, { to: [b.x + b.width * .3, b.y + b.height * .55] }); await s.go(1.4, { to: [b.x + b.width * .86, b.y + b.height * .6], e: 'soft' });
     s.mark('scroll'); await s.go(1.3, { scroll: await ymid(s, '.u-quality', 0) }); for (const i of [0, 1, 2]) await s.rect('q' + i, '.u-quality', i); await s.hold(2.6);
   } },
-  beta: { async play(s) { await s.open('/exports?' + B); s.start(); await s.hold(4.4); } },
+  beta: { vh: 940, async play(s) { await s.open('/exports?' + B); s.start(); await s.hold(4.4); } },
   accueil: { async play(s) { await s.open('/exports/choix'); s.start(); await s.hold(2.4); await s.go(1.2, { scroll: await ymid(s, '.u-societe-card', 0) }); await s.rect('s0', '.u-societe-card', 0); await s.rect('s1', '.u-societe-card', 1); await s.hold(1.6); } },
 
   // Chaque facture, étape par étape
-  suivi: { as: 'Camille', vw: 1600, vh: 1000, dpr: 2.4, css: '.note{display:none!important}', async play(s) {
+  suivi: { as: 'Camille', vw: 1600, vh: 1000, dpr: 3, css: '.note{display:none!important}', async play(s) {
     await s.open(`/suivi?${A}&annee=2026&type=RACC`); await s.page.evaluate(() => { window.confirm = () => true; }); await s.settle(400); await s.skip(1.2); s.start(); await s.rect('dup', '#dupBanner'); await s.rect('etb', '#etBanner'); await s.rect('table', '.card table');
     s.mx = 1300; s.my = 900; await s.hold(1); const row = '[data-row="10"] td.mois'; await s.go(1.2, { scroll: await ymid(s, '[data-row="9"]', 0) }); await s.rect('row10', '[data-row="10"]');
     await s.go(.7, { to: await s.center(row), arc: 40 }); await s.click(); await s.hold(1.3); await s.rect('modal', '.et-box'); s.mark('modal');
     await s.go(.6, { to: await s.center('#etChoix [data-step="2"]'), arc: -20 }); await s.click(); await s.settle(700); s.mark('clos'); await s.hold(1.3);
     await s.go(.4, { to: await s.center('#etClose') }); await s.click(); await s.hold(1.2);
   } },
-  search: { as: 'Camille', vw: 1600, vh: 1000, dpr: 2.4, css: '.note{display:none!important}', async play(s) {
+  search: { as: 'Camille', vw: 1600, vh: 1000, dpr: 3, css: '.note{display:none!important}', async play(s) {
     await s.open(`/suivi?${A}&annee=2026&type=RACC`); await s.settle(400); await s.skip(1); s.start(); s.mx = 1200; s.my = 500; await s.hold(.2); await s.go(.5, { to: await s.center('#openSearch') }); await s.click(); await s.hold(.35); await s.rect('box', '.sx');
     await s.page.focus('#sxInput'); await s.type('4821', 7); await s.hold(.3); await s.settle(900); s.mark('results'); await s.hold(2);
   } },
