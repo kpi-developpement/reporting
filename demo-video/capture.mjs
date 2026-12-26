@@ -18,6 +18,7 @@ await ctx.addInitScript({ path: path.join(HERE, 'vclock.js') });
 const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
 page.on('console', m => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 200)); });
 page.on('pageerror', e => console.log('pageerror:', String(e).slice(0, 200)));
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: o.vw, height: o.vh, deviceScaleFactor: o.dpr, mobile: false });
 await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
 
 class S {
@@ -37,10 +38,14 @@ class S {
   }
   async frame() {
     const st = await page.evaluate(dt => { __vt.step(dt); return scrollY; }, DT);
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false, clip: { x: CX, y: CY + st, width: CW, height: CH, scale: 1 } });
-    if (this.ff && !this.ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise(r => this.ff.stdin.once('drain', r));
+    let png;
+    if (!this.pw) {
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false, clip: { x: CX, y: CY + st, width: CW, height: CH, scale: 1 } }); png = Buffer.from(data, 'base64');
+      if (this.n === 0) { console.log('taille', png.readUInt32BE(16), 'x', png.readUInt32BE(20)); if (png.readUInt32BE(16) !== Math.round(CW * o.dpr)) this.pw = true; }
+    }
+    if (this.pw) { png = await page.screenshot({ type: 'png', animations: 'allow', caret: 'initial', scale: 'device', clip: { x: CX, y: CY, width: CW, height: CH } }); if (this.n === 0) { console.log('repli', png.readUInt32BE(16), 'x', png.readUInt32BE(20)); if (png.readUInt32BE(16) !== Math.round(CW * o.dpr)) throw new Error('densité de capture incorrecte'); } }
+    if (this.ff && !this.ff.stdin.write(png)) await new Promise(r => this.ff.stdin.once('drain', r));
     this.log.push([+(this.mx - CX).toFixed(1), +(this.my - CY).toFixed(1), this.down, st]); this.n++;
-    if (this.n === 1) { const b = Buffer.from(data, 'base64'); console.log('taille', b.readUInt32BE(16), 'x', b.readUInt32BE(20)); }
     if (this.n % 60 === 0) console.log(`${this.n} images, ${((Date.now() - this.t0) / this.n).toFixed(0)} ms/image`);
   }
   async skip(sec) { for (let i = 0; i < sec * FPS; i++) { await page.evaluate(dt => __vt.step(dt), DT); if (i % 6 === 0) await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); } }

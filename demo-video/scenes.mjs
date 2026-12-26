@@ -53,12 +53,15 @@ export default {
     await s.go(.35, { to: await s.center('.u-evolution [data-value="cumul"]') }); await s.click(); await s.hold(2);
   } },
   quality: { css: SANS_BARRE, async play(s) {
-    await s.open('/exports?' + A); await s.skip(1); await at(s, await ymid(s, '.u-heatmap,[data-u-heatmap]', 0)); s.start(); await s.hold(.2); await s.rect('heat', '[data-u-heatmap]'); await s.hold(1.4);
-    const b = s.rects.heat; s.mx = b.x + 200; s.my = b.y + b.height + 40; await s.go(.4, { to: [b.x + b.width * .3, b.y + b.height * .55] }); await s.go(1.4, { to: [b.x + b.width * .86, b.y + b.height * .6], e: 'soft' });
-    s.mark('scroll'); await s.go(1.3, { scroll: await ymid(s, '.u-quality', 0) }); for (const i of [0, 1, 2]) await s.rect('q' + i, '.u-quality', i); await s.hold(2.6);
+    await s.open('/exports?' + A); await s.skip(1); await at(s, await ymid(s, '[data-u-heatmap]', 0)); s.start(); await s.hold(2); await s.rect('heat', '[data-u-heatmap]');
+    for (const [k, i, j] of [['c00', 0, 0], ['c01', 0, 1], ['c10', 1, 0], ['c0z', 0, 11], ['c30', 3, 0]]) await s.rect(k, `[data-u-heat-row]:nth-of-type(${i + 1}) [data-u-heat-cell="${j}"] > *`);
+    s.mark('scroll'); await s.go(.8, { scroll: await ymid(s, '.u-quality', 0) }); for (const i of [0, 1, 2]) await s.rect('q' + i, '.u-quality', i); await s.hold(2.2);
   } },
   beta: { vh: 940, async play(s) { await s.open('/exports?' + B); s.start(); await s.hold(4.4); } },
-  accueil: { async play(s) { await s.open('/exports/choix'); s.start(); await s.hold(2.4); await s.go(1.2, { scroll: await ymid(s, '.u-societe-card', 0) }); await s.rect('s0', '.u-societe-card', 0); await s.rect('s1', '.u-societe-card', 1); await s.hold(1.6); } },
+  accueil: { async play(s) {
+    await s.open('/exports/choix'); s.start(); s.mx = 900; s.my = 640; await s.hold(2.2); await s.go(.8, { scroll: await ymid(s, '.u-societe-card', 0) }); await s.rect('s0', '.u-societe-card', 0); await s.rect('s1', '.u-societe-card', 1); await s.hold(.5);
+    await s.go(.6, { to: await s.center('.u-societe-card__cta', 0), arc: 30 }); s.mark('hover'); await s.hold(.35); s.down = 1; s.mark('click'); await s.hold(.08); s.down = 0; await s.hold(.7);
+  } },
 
   // Chaque facture, étape par étape
   suivi: { as: 'Camille', vw: 1600, vh: 1000, dpr: 3, css: '.note{display:none!important}', async play(s) {
