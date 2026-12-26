@@ -9,6 +9,13 @@ cd "$DEMO_APP"
 grep -rlE "Kyntus|KYNTUS|Tisseo|Tesseo|TISSEO|Bytel|Gringotts|gringotts|Tecnow|TECNOW" app routes resources database config | xargs sed -i -E \
  's/PARTNER_PRICES_TISSEO/PARTNER_PRICES_B/g; s/canKyntus/canK__/g; s/canTesseo/canT__/g; s/isKyntus/isK__/g; s/isTesseo/isT__/g; s/tbKyntus/tbK__/g; s/tbTesseo/tbT__/g; s/KYNTUS/ALPHA/g; s/Kyntus/Alpha/g; s/TISSEO/BÊTA/g; s/(Tisseo|Tesseo)/Bêta/g; s/chez Bytel/chez le client/g; s/Chez Bytel/Chez le client/g; s/Bytel/le client/g; s/(Tecnow|TECNOW)/Source A/g; s/(Gringotts|gringotts)/Source B/g'
 sed -i "s/strtoupper(\$societe)/(\$societe === 'tesseo' ? 'BÊTA' : 'ALPHA')/" app/Http/Controllers/ExportController.php
+# Grille de prix interne : remplacée par des valeurs inventées
+sed -i -E 's/AUDIT_PRICE_CRITIQUE = [0-9]+/AUDIT_PRICE_CRITIQUE = 90/; s/(AUDIT_PRICE_MAJEURES = )\[[^]]*\]/\1[3 => 60, 2 => 40, 1 => 20]/; s/(EXPERTISE_UNIT[[:space:]]*= )[0-9]+/\1110/' app/Http/Controllers/PenaliteController.php
+python3 - <<'PY'
+import re
+p='app/Http/Controllers/PenaliteController.php'; s=open(p,encoding='utf8').read()
+s=re.sub(r"(PARTNER_PRICES(?:_B)? = )\[.*?\n    \];",r"\1[];",s,flags=re.S); open(p,'w',encoding='utf8').write(s)
+PY
 # 2) Courbes dessinées à la densité de la caméra (l'app plafonne à 2)
 sed -i -E 's/Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/(window.devicePixelRatio || 1)/' resources/views/exports/index.blade.php resources/views/utilisateur/components/chart/evolution-chart.js
 # 3) Environnement isolé
