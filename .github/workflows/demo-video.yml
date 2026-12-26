@@ -30,7 +30,7 @@ jobs:
       - name: Tools
         run: |
           php -v | head -1; node -v; google-chrome --version
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo rm -f /var/lib/man-db/auto-update && sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null)
           cd demo-video && npm install --no-audit --no-fund --silent playwright-core@1.56.1
       - name: App on invented data
         run: bash demo-video/prepare.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/app" "$RUNNER_TEMP/data"
