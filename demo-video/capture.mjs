@@ -1,0 +1,71 @@
+// Filme une scène image par image : horloge virtuelle + capture sans perte → clip vidéo + journal (curseur, repères).
+import { chromium } from 'playwright-core';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import scenes from './scenes.mjs';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const [,, name, OUT] = process.argv, BASE = 'http://127.0.0.1:8000', FPS = 60, DT = 1000 / FPS;
+const def = scenes[name]; if (!def) throw new Error('scène inconnue ' + name);
+const o = { as: 'Nora', vw: 1280, vh: 800, dpr: 3, ...def };
+const ease = { lin: t => t, io: t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2, out: t => 1 - Math.pow(1-t, 4), soft: t => t*t*(3-2*t) };
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'] });
+const ctx = await browser.newContext({ viewport: { width: o.vw, height: o.vh }, deviceScaleFactor: o.dpr, locale: 'fr-FR', timezoneId: 'Africa/Casablanca', reducedMotion: 'no-preference' });
+await ctx.addInitScript({ path: path.join(HERE, 'vclock.js') });
+const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
+page.on('console', m => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 200)); });
+page.on('pageerror', e => console.log('pageerror:', String(e).slice(0, 200)));
+await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
+
+class S {
+  constructor() { this.n = 0; this.mx = -200; this.my = -200; this.down = 0; this.sy = 0; this.log = []; this.marks = {}; this.rects = {}; this.dead = false; }
+  async open(url, { css } = {}) {
+    await page.goto(BASE + url, { waitUntil: 'load' }); await page.evaluate(() => document.fonts.ready);
+    await this.prep(css);
+  }
+  async prep(css) {
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
+    await page.addStyleTag({ content: `*{scroll-behavior:auto!important;caret-color:transparent!important}.u-cursor,.cursor-aura{display:none!important}` + (o.css || '') + (css || '') });
+    await page.evaluate(() => __vt.sync());
+  }
+  start() {
+    this.ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '7', '-pix_fmt', 'yuv444p', '-g', '30', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', path.join(OUT, name + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    this.ffDone = new Promise(r => this.ff.on('close', r)); this.t0 = Date.now();
+  }
+  async frame() {
+    const st = await page.evaluate(dt => { __vt.step(dt); return scrollY; }, DT);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+    if (this.ff && !this.ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise(r => this.ff.stdin.once('drain', r));
+    this.log.push([+this.mx.toFixed(1), +this.my.toFixed(1), this.down, st]); this.n++;
+    if (this.n % 60 === 0) console.log(`${this.n} images, ${((Date.now() - this.t0) / this.n).toFixed(0)} ms/image`);
+  }
+  async skip(sec) { for (let i = 0; i < sec * FPS; i++) { await page.evaluate(dt => __vt.step(dt), DT); if (i % 6 === 0) await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); } }
+  async hold(sec) { for (let i = 0; i < Math.round(sec * FPS); i++) await this.frame(); }
+  async center(sel, i = 0, fx = .5, fy = .5) { const b = await page.locator(sel).nth(i).boundingBox(); if (!b) throw new Error('introuvable ' + sel); return [b.x + b.width * fx, b.y + b.height * fy]; }
+  /** Avance `sec` secondes en déplaçant souris et/ou défilement avec une courbe d'accélération. */
+  async go(sec, { to, scroll, e = 'io', arc = 0 } = {}) {
+    const n = Math.max(1, Math.round(sec * FPS)), x0 = this.mx, y0 = this.my, s0 = await page.evaluate(() => scrollY);
+    const [x1, y1] = to || [x0, y0];
+    for (let i = 1; i <= n; i++) {
+      const k = ease[e](i / n);
+      if (scroll !== undefined) await page.evaluate(y => window.scrollTo(0, y), s0 + (scroll - s0) * k);
+      if (to) { const b = Math.sin(Math.PI * k) * arc; this.mx = x0 + (x1 - x0) * k + (y1 - y0) / (Math.hypot(x1-x0, y1-y0) || 1) * b; this.my = y0 + (y1 - y0) * k - (x1 - x0) / (Math.hypot(x1-x0, y1-y0) || 1) * b; await page.mouse.move(this.mx, this.my); }
+      await this.frame();
+    }
+  }
+  async click(hold = .08) { this.down = 1; this.mark('click'); await page.mouse.down(); await this.hold(hold); await page.mouse.up(); this.down = 0; }
+  async type(text, cps = 14) { const step = Math.max(1, Math.round(FPS / cps)); for (const c of text) { this.mark('key'); await page.keyboard.insertText(c); await page.evaluate(() => document.activeElement && document.activeElement.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))); for (let i = 0; i < step; i++) await this.frame(); } }
+  mark(k) { (this.marks[k] ||= []).push(this.n); }
+  async rect(key, sel, i = 0) { const b = await page.locator(sel).nth(i).boundingBox().catch(() => null); if (b) this.rects[key] = { f: this.n, sy: await page.evaluate(() => scrollY), ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v.toFixed(1)])) }; return b; }
+  async shot(file, full = true) { await page.screenshot({ path: path.join(OUT, file + '.png'), fullPage: full }); }
+  async settle(ms = 60) { await new Promise(r => setTimeout(r, ms)); }
+}
+const s = new S(); s.page = page;
+await page.goto(BASE + '/__demo/' + o.as);
+let code = 0;
+try { await o.play(s); } catch (e) { console.log('ERREUR', e.stack || e); code = 1; await page.screenshot({ path: path.join(OUT, name + '-erreur.png') }).catch(() => {}); }
+if (s.ff) { s.ff.stdin.end(); await s.ffDone; }
+fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify({ name, vw: o.vw, vh: o.vh, dpr: o.dpr, fps: FPS, frames: s.n, marks: s.marks, rects: s.rects, log: s.log }));
+await browser.close(); console.log(name, s.n, 'images'); process.exit(code);
