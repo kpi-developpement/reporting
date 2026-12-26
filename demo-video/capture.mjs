@@ -1,6 +1,6 @@
 // Filme une scène image par image : horloge virtuelle + capture sans perte → clip vidéo + journal (curseur, repères).
 import { chromium } from 'playwright-core';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ const def = scenes[name]; if (!def) throw new Error('scène inconnue ' + name);
 const o = { as: 'Nora', vw: 1280, vh: 800, dpr: 3, ...def };
 const ease = { lin: t => t, io: t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2, out: t => 1 - Math.pow(1-t, 4), soft: t => t*t*(3-2*t) };
 
+for (const step of o.before || []) execFileSync('php', [path.join(HERE, 'seed.php'), step], { stdio: 'inherit' });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'] });
 const ctx = await browser.newContext({ viewport: { width: o.vw, height: o.vh }, deviceScaleFactor: o.dpr, locale: 'fr-FR', timezoneId: 'Africa/Casablanca', reducedMotion: 'no-preference' });
 await ctx.addInitScript({ path: path.join(HERE, 'vclock.js') });
@@ -31,7 +32,7 @@ class S {
     await page.evaluate(() => __vt.sync());
   }
   start() {
-    this.ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '7', '-pix_fmt', 'yuv444p', '-g', '30', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', path.join(OUT, name + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    this.ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '9', '-pix_fmt', 'yuv444p', '-g', '30', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', path.join(OUT, name + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
     this.ffDone = new Promise(r => this.ff.on('close', r)); this.t0 = Date.now();
   }
   async frame() {
@@ -60,6 +61,9 @@ class S {
   mark(k) { (this.marks[k] ||= []).push(this.n); }
   async rect(key, sel, i = 0) { const b = await page.locator(sel).nth(i).boundingBox().catch(() => null); if (b) this.rects[key] = { f: this.n, sy: await page.evaluate(() => scrollY), ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v.toFixed(1)])) }; return b; }
   async shot(file, full = true) { await page.screenshot({ path: path.join(OUT, file + '.png'), fullPage: full }); }
+  /** Retient la réponse d'une requête le temps de filmer l'attente ; renvoie la fonction qui la libère. */
+  async gate(pattern, method = 'POST') { let open; const g = new Promise(r => open = r); await page.route(pattern, async r => { if (r.request().method() === method) await g; await r.continue(); }); return open; }
+  async frames(sec, fn) { const n = Math.round(sec * FPS); for (let i = 1; i <= n; i++) { await fn(i / n, i); await this.frame(); } }
   async settle(ms = 60) { await new Promise(r => setTimeout(r, ms)); }
 }
 const s = new S(); s.page = page;
