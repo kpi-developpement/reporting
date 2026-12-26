@@ -25,9 +25,10 @@ export default {
     await s.hold(.35); await s.go(.8, { to: await s.center('.file-btn-part'), arc: 30 }); s.down = 1; s.mark('click'); await s.hold(.08); s.down = 0;
     await s.page.setInputFiles('#export-file', DATA + '/RACC_ALPHA_2026.xlsx'); s.mark('file'); await s.hold(.75);
     await s.go(.7, { to: await s.center('.btn-import'), arc: -24 });
-    const open = await s.gate('**/exports'); s.down = 1; s.mark('click'); await s.page.mouse.down(); await s.hold(.08);
-    const nav = s.page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }); s.page.mouse.up().catch(() => {}); s.down = 0; await s.settle(250); s.mark('load'); await s.hold(1.5);
-    open(); await nav; await s.page.evaluate(() => document.fonts.ready); await s.prep(); s.mark('done'); await s.rect('alert', '.alert-bar.success'); await s.rect('sum0', '.summary-card', 0); await s.hold(3.2);
+    // l'écran de chargement est celui de l'app ; l'envoi réel part juste après
+    await s.page.evaluate(() => document.getElementById('import-form').addEventListener('submit', e => e.preventDefault()));
+    await s.click(); s.mark('load'); await s.hold(1.6);
+    const nav = s.page.waitForNavigation({ waitUntil: 'load', timeout: 240000 }); await s.page.evaluate(() => { document.getElementById('import-form').submit(); }); await nav; await s.page.evaluate(() => document.fonts.ready); await s.prep(); s.mark('done'); await s.rect('alert', '.alert-bar.success'); await s.rect('sum0', '.summary-card', 0); await s.hold(3.2);
   } },
 
   // Le tableau de bord s'allume
