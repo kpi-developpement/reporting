@@ -31,7 +31,7 @@ export default {
   } },
 
   // Le tableau de bord s'allume
-  dash: { async play(s) {
+  dash: { dpr: 4, async play(s) {
     await s.open('/exports?' + A); s.start(); await s.hold(1.2);
     for (const [k, q] of [['topbar', '.u-topbar-wrap'], ['band', '.u-band'], ['kpi', '.u-kpi'], ['insight', '.u-bento > :nth-child(2)'], ['pulse', '.u-band__panel'], ['amount', '.u-kpi__amount'], ['donut', '.u-kpi .u-donut']]) await s.rect(k, q);
     await s.hold(2.6); s.mx = 1100; s.my = 620; await s.go(.8, { to: await s.center('.u-pulse__hit', 9), arc: 30 }); s.mark('month'); await s.click(); await s.hold(1.7);
@@ -42,7 +42,7 @@ export default {
     await s.hold(1.5); s.mx = 200; s.my = 700; await s.go(.6, { to: await s.center('.u-total__face--front .u-total__flip', 0), arc: 20 }); await s.click(); await s.hold(.35);
     await s.go(.45, { to: await s.center('.u-total__face--front .u-total__flip', 1) }); await s.click(); await s.hold(.2); await s.go(.45, { to: await s.center('.u-total__face--front .u-total__flip', 2) }); await s.click(); await s.hold(1.6);
   } },
-  chart: { async play(s) {
+  chart: { dpr: 4, async play(s) {
     await s.open('/exports?' + A); await s.skip(1.2); await at(s, await ymid(s, '.u-evolution', 0)); s.start(); await s.hold(.3); await s.rect('card', '.u-evolution'); await s.rect('stage', '.u-evolution__stage'); await s.hold(2.4);
     const b = s.rects.stage; s.mx = b.x + 60; s.my = b.y + b.height + 60; await s.go(.5, { to: [b.x + 110, b.y + b.height * .55] }); s.mark('hover'); await s.go(2.6, { to: [b.x + b.width - 90, b.y + b.height * .42], e: 'soft' });
     await s.go(.6, { to: await s.center('.u-evolution [data-value="bars"]'), arc: 30 }); await s.click(); await s.hold(1.5);
@@ -54,7 +54,7 @@ export default {
     s.mark('scroll'); await s.go(1.3, { scroll: await ymid(s, '.u-quality', 0) }); for (const i of [0, 1, 2]) await s.rect('q' + i, '.u-quality', i); await s.hold(2.6);
   } },
   beta: { async play(s) { await s.open('/exports?' + B); s.start(); await s.hold(4.4); } },
-  accueil: { async play(s) { await s.open('/exports/choix'); s.start(); await s.hold(2.4); await s.go(1.2, { scroll: await ymid(s, '.u-societe', 0) }); await s.rect('s0', '.u-societe', 0); await s.rect('s1', '.u-societe', 1); await s.hold(1.6); } },
+  accueil: { async play(s) { await s.open('/exports/choix'); s.start(); await s.hold(2.4); await s.go(1.2, { scroll: await ymid(s, '.u-societe-card', 0) }); await s.rect('s0', '.u-societe-card', 0); await s.rect('s1', '.u-societe-card', 1); await s.hold(1.6); } },
 
   // Chaque facture, étape par étape
   suivi: { as: 'Camille', vw: 1600, vh: 1000, dpr: 2.4, css: '.note{display:none!important}', async play(s) {
@@ -83,5 +83,12 @@ export default {
     await s.go(.35, { to: await s.center('#bulkNote', 0, .3) }); await s.click(.05); await s.type('Photo jointe : conforme', 22); await s.go(.4, { to: await s.center('#bulkApplySaveBtn') }); await s.click(); await s.settle(1200); s.mark('saved'); await s.hold(2);
   } },
   annual: { as: 'Camille', vw: 1600, vh: 1000, dpr: 2.4, async play(s) { await s.open('/penalites/suivi-annuel?entreprise=kyntus&annee=2026'); await s.skip(1.5); await s.shot('annual', false); await s.open(`/suivi/synthese?${A}&annee=2026&type=RACC`); await s.skip(2.5); await s.shot('synthese', false); await at(s, 700); await s.skip(1.5); await s.shot('synthese2', false); } },
-  users: { as: 'Camille', async play(s) { await s.open('/admin/utilisateurs'); await s.skip(1.2); s.start(); await s.hold(3); } },
+  // Chacun voit ce qui le concerne
+  users: { as: 'Camille', css: 'td .text-muted{display:none!important} table th:last-child, table td:last-child{visibility:hidden}', async play(s) {
+    await s.open('/admin/utilisateurs'); await s.skip(1.2); s.start(); await s.rect('table', 'table'); await s.rect('row', 'tbody tr', 1); s.mx = 1000; s.my = 760; await s.page.mouse.move(s.mx, s.my); await s.hold(.3);
+    const row = s.page.locator('tbody tr').nth(1), pos = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await s.go(.6, { to: await pos(row.locator('input[type=checkbox]').nth(1)), arc: 30 }); await s.click(); await s.hold(.35);
+    await s.go(.35, { to: await pos(row.locator('button', { hasText: 'Enregistrer' }).first()) }); s.down = 1; s.mark('click'); await s.page.mouse.down(); await s.hold(.08); s.down = 0;
+    const nav = s.page.waitForNavigation({ waitUntil: 'load', timeout: 60000 }); await s.page.mouse.up(); await nav; await s.page.evaluate(() => document.fonts.ready); await s.prep(); s.mark('done'); await s.rect('row2', 'tbody tr', 1); await s.hold(2);
+  } },
 };
