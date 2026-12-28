@@ -2665,6 +2665,7 @@
 
         const getParams = () => new URLSearchParams(location.search);
         const navigateWith = (params) => {
+            if (fpop) fpop.style.display = 'none';
             params.delete('page');
             softNavigate(location.pathname + '?' + params.toString());
         };
