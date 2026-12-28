@@ -567,6 +567,7 @@
             }
         }
     </style>
+    @include('partials.favicon')
 </head>
 <body>
 <div class="bg" aria-hidden="true">

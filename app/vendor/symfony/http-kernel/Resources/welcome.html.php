@@ -231,6 +231,7 @@ SVG;
             main article section li + li { margin-top: 25px; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 <body>
     <header>

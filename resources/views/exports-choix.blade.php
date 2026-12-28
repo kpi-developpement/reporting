@@ -1407,6 +1407,7 @@
             .spark-dot { transform: translate(-50%, -50%) scale(1) !important; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 
 <body>

@@ -443,6 +443,7 @@
         @media (max-width: 640px) { .container { padding: 24px 14px 56px; } .chart-card { padding: 20px 16px; } .chart-stage { height: 280px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal, .title-word, .page-meta-row { opacity: 1 !important; transform: none !important; filter: none !important; } }
     </style>
+    @include('partials.favicon')
 </head>
 <body>
 @php

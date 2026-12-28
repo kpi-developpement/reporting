@@ -828,6 +828,7 @@
             .et-step { flex-basis: 130px; min-height: 50px; font-size: 11px; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 <body class="{{ ($societe ?? 'kyntus') === 'tesseo' ? 'soc-tesseo' : 'soc-kyntus' }}">
 @php

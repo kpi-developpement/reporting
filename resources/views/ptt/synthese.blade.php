@@ -458,7 +458,9 @@
         tfoot td { padding: 14px 16px; background: var(--navy); color: #fff; font-size: 13.5px; white-space: nowrap; }
         tfoot td.num-mono { color: #fde68a; text-align: right; }
     </style>
+    @include('partials.favicon')
 </head>
+
 <body>
 <div class="bg" aria-hidden="true"></div>
 

@@ -370,6 +370,7 @@
             .search-box { width: 100%; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 
 <body>

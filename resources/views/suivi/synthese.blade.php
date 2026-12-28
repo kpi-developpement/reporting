@@ -613,6 +613,7 @@
             .sy-card, .chart-card { padding: 16px 14px; border-radius: 16px; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 <body>
 @php

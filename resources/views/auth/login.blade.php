@@ -18,6 +18,7 @@
     @vite(['resources/views/utilisateur/utilisateur.css', 'resources/views/utilisateur/utilisateur.js'])
     {{-- Pas de transition de page ici : un envoi de formulaire (POST) ne peut pas en faire. --}}
     <style>@view-transition { navigation: none; }</style>
+    @include('partials.favicon')
 </head>
 <body class="u-body" data-page="login">
     <x-ui::animation.backdrop />

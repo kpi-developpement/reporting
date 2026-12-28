@@ -1608,6 +1608,7 @@
             .fx-toast { width: 100%; justify-content: center; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 <body>
 <div class="bg-aura" aria-hidden="true"></div>

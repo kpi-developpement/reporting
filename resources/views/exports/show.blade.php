@@ -223,6 +223,7 @@
             .pagination-wrapper { flex-direction: column; align-items: center; }
         }
     </style>
+    @include('partials.favicon')
 </head>
 
 <body>

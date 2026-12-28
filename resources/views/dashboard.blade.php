@@ -34,6 +34,7 @@
         .ok{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-700);margin:0}
         .ok i{color:var(--green)}
     </style>
+    @include('partials.favicon')
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
