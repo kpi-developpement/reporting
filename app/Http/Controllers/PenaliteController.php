@@ -194,6 +194,8 @@ class PenaliteController extends Controller
         $activeSel = [];
         $activeCols = [];
         $totals = $this->emptyTotals();
+        $checkCoupureConflicts = [];
+        $historicalDuplicates = [];
 
         if ($batch) {
             $totals = $this->totals((int) $batch->id);
@@ -250,31 +252,52 @@ class PenaliteController extends Controller
                 $r->prix_base = $this->partnerPrice($r->sheet, (float) $r->montant, $r->d, $company);
                 return $r;
             });
+
+            // Option 1 : Conflit Check-voisinage <-> Coupures clients (même mois, même ref, pénalité != 0 dans les 2)
+            $checkCoupureConflicts = $this->detectCheckCoupureConflicts((int) $batch->id);
+
+            // Option 2 : Doublons historiques (même feuille uniquement, mois précédents)
+            $pageRefs = $rows->getCollection()
+                ->pluck('ref')
+                ->filter(fn ($v) => $v !== null && trim((string) $v) !== '')
+                ->map(fn ($v) => mb_strtoupper(trim((string) $v)))
+                ->unique()
+                ->values()
+                ->all();
+
+            $historicalDuplicates = $this->detectHistoricalDuplicates(
+                $company,
+                $selectedMois,
+                $sheetKey,
+                $pageRefs
+            );
         }
 
         return view('penalites.index', [
-            'entreprise'        => $company,
-            'entrepriseLabel'   => $this->companyLabel($company),
-            'commentColLabel'   => $this->commentColLabel($company),
-            'months'            => $months,
-            'selectedMois'      => $selectedMois,
-            'selectedMoisLabel' => $this->moisLabel($selectedMois),
-            'batch'             => $batch,
-            'sheets'            => self::SHEETS,
-            'sheetKey'          => $sheetKey,
-            'spec'              => $spec,
-            'rows'              => $rows,
-            'totals'            => $totals,
-            'q'                 => $q,
-            'st'                => $st,
-            'perPage'           => $perPage,
-            'activeFlt'         => $activeFlt,
-            'activeSel'         => $activeSel,
-            'activeCols'        => $activeCols,
-            'isAdmin'           => $this->isAdmin(),
-            'hasPartner'        => $this->hasPartnerPrice($sheetKey),
-            'montantCoLabel'    => $this->montantCoLabel($company),
-            'monthsFr'          => self::MONTHS_FR,
+            'entreprise'            => $company,
+            'entrepriseLabel'       => $this->companyLabel($company),
+            'commentColLabel'       => $this->commentColLabel($company),
+            'months'                => $months,
+            'selectedMois'          => $selectedMois,
+            'selectedMoisLabel'     => $this->moisLabel($selectedMois),
+            'batch'                 => $batch,
+            'sheets'                => self::SHEETS,
+            'sheetKey'              => $sheetKey,
+            'spec'                  => $spec,
+            'rows'                  => $rows,
+            'totals'                => $totals,
+            'q'                     => $q,
+            'st'                    => $st,
+            'perPage'               => $perPage,
+            'activeFlt'             => $activeFlt,
+            'activeSel'             => $activeSel,
+            'activeCols'            => $activeCols,
+            'isAdmin'               => $this->isAdmin(),
+            'hasPartner'            => $this->hasPartnerPrice($sheetKey),
+            'montantCoLabel'        => $this->montantCoLabel($company),
+            'monthsFr'              => self::MONTHS_FR,
+            'checkCoupureConflicts' => $checkCoupureConflicts,
+            'historicalDuplicates'  => $historicalDuplicates,
         ]);
     }
 
@@ -1069,8 +1092,87 @@ class PenaliteController extends Controller
     }
 
     /* ===================================================================== */
-    /*  2. Helpers : autorisation, totaux & formatage                         */
+    /*  2. Helpers : autorisation, totaux, doublons & formatage               */
     /* ===================================================================== */
+
+    /**
+     * Détecte les EPS/LOR présents à la fois dans "check" et "coupures"
+     * pour le même mois (batch) avec une pénalité != 0 dans les DEUX feuilles.
+     *
+     * @return array<string, array{check: float, coupures: float}>
+     */
+    private function detectCheckCoupureConflicts(int $batchId): array
+    {
+        $rows = DB::table('penalite_rows')
+            ->where('batch_id', $batchId)
+            ->whereIn('sheet', ['check', 'coupures'])
+            ->whereNotNull('ref')
+            ->where('ref', '!=', '')
+            ->whereRaw('COALESCE(montant_final, montant, 0) > 0')
+            ->get(['sheet', 'ref', 'montant', 'montant_final']);
+
+        $bySheet = ['check' => [], 'coupures' => []];
+
+        foreach ($rows as $r) {
+            $refKey = mb_strtoupper(trim((string) $r->ref));
+            $val = (float) ($r->montant_final ?? $r->montant ?? 0);
+            if ($val > 0) {
+                $bySheet[$r->sheet][$refKey] = ($bySheet[$r->sheet][$refKey] ?? 0.0) + $val;
+            }
+        }
+
+        $conflicts = [];
+        foreach ($bySheet['check'] as $refKey => $checkAmt) {
+            if (isset($bySheet['coupures'][$refKey])) {
+                $conflicts[$refKey] = [
+                    'check'    => round($checkAmt, 2),
+                    'coupures' => round($bySheet['coupures'][$refKey], 2),
+                ];
+            }
+        }
+
+        return $conflicts;
+    }
+
+    /**
+     * Détecte les doublons dans les mois précédents pour la MÊME feuille uniquement
+     * (ex: audits avec audits, check avec check, etc.) et la même entreprise.
+     *
+     * @param  string[] $refs
+     * @return array<string, string[]>  ['EPS123...' => ['2026-02', '2026-01']]
+     */
+    private function detectHistoricalDuplicates(string $company, string $currentMois, string $sheetKey, array $refs): array
+    {
+        if (empty($refs) || $currentMois === '') {
+            return [];
+        }
+
+        $duplicates = [];
+
+        foreach (array_chunk($refs, 500) as $chunk) {
+            $matches = DB::table('penalite_rows')
+                ->join('penalite_batches', 'penalite_batches.id', '=', 'penalite_rows.batch_id')
+                ->where('penalite_batches.entreprise', $company)
+                ->where('penalite_batches.mois', '<', $currentMois)
+                ->where('penalite_rows.sheet', $sheetKey)
+                ->whereIn(DB::raw('UPPER(TRIM(penalite_rows.ref))'), $chunk)
+                ->orderByDesc('penalite_batches.mois')
+                ->get([
+                    DB::raw('UPPER(TRIM(penalite_rows.ref)) AS ref_key'),
+                    'penalite_batches.mois',
+                ]);
+
+            foreach ($matches as $m) {
+                $duplicates[$m->ref_key][] = (string) $m->mois;
+            }
+        }
+
+        foreach ($duplicates as $refKey => $moisList) {
+            $duplicates[$refKey] = array_values(array_unique($moisList));
+        }
+
+        return $duplicates;
+    }
 
     private function isAdmin(): bool
     {

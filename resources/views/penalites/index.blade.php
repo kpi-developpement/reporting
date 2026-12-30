@@ -68,8 +68,13 @@
         .alert-body i { font-size: 15px; flex-shrink: 0; }
         .alert-ok { background: rgba(231, 250, 242, 0.94); border: 1.5px solid var(--green-line); color: #065f46; }
         .alert-err { background: rgba(255, 241, 243, 0.95); border: 1.5px solid var(--rose-line); color: #9f1239; }
+        .alert-warn { background: rgba(255, 251, 235, 0.96); border: 1.5px solid var(--amber-line); color: #92400e; }
         .alert-close { border: 0; background: transparent; color: inherit; opacity: 0.65; cursor: pointer; padding: 5px 8px; border-radius: 9px; transition: opacity 0.18s ease, background 0.18s ease, transform 0.24s var(--ease-spring); }
         .alert-close:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); transform: rotate(90deg) scale(1.08); }
+        .alert-dup-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .dup-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; margin-left: 4px; }
+        .dup-pill.conflict { background: var(--rose-soft); border: 1px solid var(--rose-line); color: var(--rose); }
+        .dup-pill.hist { background: var(--amber-soft); border: 1px solid var(--amber-line); color: var(--amber); }
 
         /* Buttons & Micro-Animated Icons */
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 12px; text-decoration: none; font-family: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; cursor: pointer; white-space: nowrap; user-select: none; }
@@ -377,6 +382,9 @@
         tbody td:last-child { border-right: 0; }
         tbody tr:nth-child(even) td { background: #f9fbff; }
 
+        tbody tr.is-conflict td { background: #fff1f3; }
+        tbody tr.is-hist-dup td { background: #fffbeb; }
+
         tbody tr:hover td { background: #edf4ff; }
         tbody tr:focus-within td { background: #e6f0ff; }
         tbody tr:hover td.num-row, tbody tr:focus-within td.num-row { box-shadow: inset 4px 0 0 var(--blue-vivid); color: var(--blue); font-weight: 800; background: #e3eeff; }
@@ -592,6 +600,8 @@
     $perPage = (int) ($perPage ?? 5000);
     $activeFlt = $activeFlt ?? [];
     $activeSel = $activeSel ?? [];
+    $checkCoupureConflicts = $checkCoupureConflicts ?? [];
+    $historicalDuplicates = $historicalDuplicates ?? [];
     $hasFilters = ($q !== '' || $st !== '' || !empty($activeFlt) || !empty($activeSel));
     $curSheetTotal = $totals['sheets'][$sheetKey] ?? ['n' => 0, 'net' => 0.0, 'brut' => 0.0];
 
@@ -638,6 +648,52 @@
         <div class="alert alert-err" role="alert">
             <span class="alert-body"><i class="fa-solid fa-triangle-exclamation"></i> {{ $errors->first() }}</span>
             <button type="button" class="alert-close" aria-label="Fermer" onclick="this.parentElement.remove()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+    @endif
+
+    {{-- Alerte 1 : Même EPS/LOR avec pénalité != 0 dans Check-voisinage ET Coupures clients --}}
+    @if(!empty($checkCoupureConflicts))
+        <div class="alert alert-err" role="alert" style="flex-direction:column; align-items:stretch;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <span class="alert-body">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>
+                        <strong>Alerte double pénalité ({{ count($checkCoupureConflicts) }}) :</strong>
+                        Même {{ $entreprise === 'tisseo' ? 'LOR' : 'EPS' }} facturé (&gt; 0 €) à la fois dans
+                        <strong>Check-voisinage</strong> et <strong>Coupures clients</strong> pour {{ $selectedMoisLabel }}.
+                    </span>
+                </span>
+                <button type="button" class="alert-close" aria-label="Fermer" onclick="this.closest('.alert').remove()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="alert-dup-list">
+                @foreach(array_slice($checkCoupureConflicts, 0, 15, true) as $refKey => $amts)
+                    <span class="dup-pill conflict">
+                        {{ $refKey }} (Check: {{ $fmt($amts['check']) }} € · Coupures: {{ $fmt($amts['coupures']) }} €)
+                    </span>
+                @endforeach
+                @if(count($checkCoupureConflicts) > 15)
+                    <span class="dup-pill conflict">+{{ count($checkCoupureConflicts) - 15 }} autre(s)</span>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- Alerte 2 : Doublons détectés dans les mois précédents pour la feuille active --}}
+    @if(!empty($historicalDuplicates))
+        <div class="alert alert-warn" role="alert">
+            <span class="alert-body">
+                <i class="fa-solid fa-clone"></i>
+                <span>
+                    <strong>Doublons historiques ({{ count($historicalDuplicates) }}) :</strong>
+                    {{ count($historicalDuplicates) }} référence(s) de la feuille <strong>{{ $spec['label'] }}</strong>
+                    existent déjà dans des mois précédents de cette même feuille.
+                </span>
+            </span>
+            <button type="button" class="alert-close" aria-label="Fermer" onclick="this.parentElement.remove()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
     @endif
 
@@ -1121,11 +1177,20 @@
                                         ? (float) $r->montant_final
                                         : $baseMontant;
                                     $epsValue = $showEpsCol ? (string) ($r->eps ?? '') : '';
+
+                                    $refUpper = mb_strtoupper(trim((string) ($r->ref ?? '')));
+                                    $isConflictRow = in_array($sheetKey, ['check', 'coupures'], true) && $refUpper !== '' && isset($checkCoupureConflicts[$refUpper]);
+                                    $histMonths = ($refUpper !== '' && isset($historicalDuplicates[$refUpper])) ? $historicalDuplicates[$refUpper] : [];
                                 @endphp
                                 <tr data-id="{{ $r->id }}"
                                     data-montant="{{ $baseNonContestable }}"
                                     data-final="{{ $finalDisplay }}"
-                                    @if($loop->index < 24) class="fx-row-enter" style="--row-i:{{ $loop->index }};" @endif>
+                                    @class([
+                                        'fx-row-enter' => $loop->index < 24,
+                                        'is-conflict'  => $isConflictRow,
+                                        'is-hist-dup'  => !$isConflictRow && !empty($histMonths),
+                                    ])
+                                    @if($loop->index < 24) style="--row-i:{{ $loop->index }};" @endif>
                                     <td class="num-row {{ $showBulkBar ? 'has-chk' : '' }}">
                                         @if($showBulkBar)
                                             <span class="idx-chk-wrap">
@@ -1142,7 +1207,19 @@
                                             $cv = trim(strip_tags(preg_replace('/<br\s*\/?>/i', ' · ', $rawCell)));
                                             $cv = preg_replace('/^[\s·]+|[\s·]+$/u', '', $cv) ?? $cv;
                                         @endphp
-                                        <td @class(['q' => $cv === '?']) @if(mb_strlen($cv) > 30) data-tip="{{ $cv }}" title="{{ $cv }}" @endif>{{ $cv }}</td>
+                                        <td @class(['q' => $cv === '?']) @if(mb_strlen($cv) > 30) data-tip="{{ $cv }}" title="{{ $cv }}" @endif>
+                                            {{ $cv }}
+                                            @if($label === $spec['ref'])
+                                                @if($isConflictRow)
+                                                    <span class="dup-pill conflict" title="Pénalité > 0 € dans Check-voisinage ET Coupures clients">Double pénalité</span>
+                                                @endif
+                                                @if(!empty($histMonths))
+                                                    <span class="dup-pill hist" title="Déjà présent dans {{ $spec['label'] }} : {{ implode(', ', $histMonths) }}">
+                                                        Doublon ({{ implode(', ', $histMonths) }})
+                                                    </span>
+                                                @endif
+                                            @endif
+                                        </td>
                                         @if($label === $spec['ref'])
                                             <td class="kyn-c" @if(!empty($r->kyn)) data-tip="{{ $r->kyn }}" title="{{ $r->kyn }}" @endif>{{ $r->kyn ?? '' }}</td>
                                         @endif
